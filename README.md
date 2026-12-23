@@ -1,8 +1,22 @@
-# CodeSphere
-
-A coding practice site that you host yourself. People read a question, write code in the browser and check it against hidden tests in C, C++, Java, Python, JavaScript, Go or Rust.
+<p align="center"><img src="frontend/public/favicon.svg" width="76" alt=""></p>
+<h1 align="center">CodeSphere</h1>
+<p align="center">
+  A LeetCode-style website for practicing coding questions.<br>
+  Write code in the browser in seven languages and check it against hidden tests in seconds.
+</p>
+<p align="center"><b><a href="https://31-187-64-179.sslip.io">Open the live website</a></b></p>
+<p align="center">
+  <a href="https://31-187-64-179.sslip.io"><img src="https://img.shields.io/website?url=https%3A%2F%2F31-187-64-179.sslip.io&label=website&up_message=live" alt="Website status"></a>
+  <a href="https://github.com/s4yush/codesphere/actions/workflows/ci.yml"><img src="https://github.com/s4yush/codesphere/actions/workflows/ci.yml/badge.svg?branch=main" alt="Result of the automatic checks"></a>
+</p>
 
 ![A solved question with the editor and the test results](docs/images/problem.jpg)
+
+## Try it
+
+1. Open **https://31-187-64-179.sslip.io**. Everyone can read the questions, also without an account.
+2. Choose **Continue with Google**, or sign up with an email address and a password. The account works at once.
+3. Open a question, write your code in C, C++, Java, Python, JavaScript, Go or Rust and press **Submit**.
 
 ## What it can do
 
@@ -18,9 +32,29 @@ A coding practice site that you host yourself. People read a question, write cod
 
 **Contests** and **Premium** are only entries in the menu so far. They show a "not available yet" page.
 
-| Home | Mock test |
+## Pictures
+
+They show example data.
+
+| Home | Roadmap |
 | --- | --- |
-| ![Home page with progress and leaderboard](docs/images/home.jpg) | ![A running mock test](docs/images/mock.jpg) |
+| ![Home page with progress and leaderboard](docs/images/home.jpg) | ![Roadmap with topics and progress](docs/images/roadmap.jpg) |
+
+| Mock test | Discuss |
+| --- | --- |
+| ![A running mock test](docs/images/mock.jpg) | ![List of discussions with votes and replies](docs/images/discuss.jpg) |
+
+![Sign-up, home and a question on a phone](docs/images/phone.jpg)
+
+## Built with
+
+| Part | Technology |
+| --- | --- |
+| Website | React 18, React Router, Vite, Monaco editor |
+| API | Go, PostgreSQL 16 |
+| Code runner | Docker, one image per language and one new container per test |
+| Web server | Caddy with automatic HTTPS, nginx for the static files |
+| Checks | GitHub Actions: tests, build, scans for security holes and leaked secrets |
 
 ## How it works
 
