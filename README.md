@@ -79,10 +79,11 @@ All settings are in the file `.env`. After a change run `docker compose up -d`.
 2. Choose **Create client** and the type **Web application**.
 3. Under **Authorized redirect URIs** add `https://YOUR_DOMAIN/api/auth/google/callback`.
 4. Choose **Create** and copy the client ID and the client secret. Google shows the secret only once.
-5. On the **Audience** page choose **Publish app**, so that every Google account can sign in.
-6. Put both values into `.env` and run `docker compose up -d`.
+5. On the **Branding** page enter the home page `https://YOUR_DOMAIN/` and the privacy policy `https://YOUR_DOMAIN/privacy`, then save. Leave the logo empty, otherwise Google has to review the app first.
+6. On the **Audience** page choose **Publish app**, so that every Google account can sign in.
+7. Put both values into `.env` and run `docker compose up -d`.
 
-The button appears on the log in and sign-up pages. People choose between all Google accounts of their browser. CodeSphere asks Google only for the email address.
+The button appears on the log in and sign-up pages. People choose between all Google accounts of their browser. CodeSphere asks Google only for the email address. Until Google has verified your brand, its page shows your domain instead of the app name.
 
 ### Cloudflare
 
