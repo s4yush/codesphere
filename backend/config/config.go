@@ -28,6 +28,12 @@ type Config struct {
 	SMTPUser      string
 	SMTPPassword  string
 	SMTPFrom      string
+
+	GoogleClientID     string
+	GoogleClientSecret string
+	GoogleRedirectURL  string
+	TurnstileSiteKey   string
+	TurnstileSecretKey string
 }
 
 var placeholders = []string{"change-this", "change_me", "changeme", "replace-with", "your-secret", "example-secret", "your_db_password", "put_output_of", "put_a_long"}
@@ -53,6 +59,12 @@ func Load() (*Config, error) {
 		SMTPUser:      strings.TrimSpace(os.Getenv("SMTP_USER")),
 		SMTPPassword:  os.Getenv("SMTP_PASSWORD"),
 		SMTPFrom:      strings.TrimSpace(os.Getenv("SMTP_FROM")),
+
+		GoogleClientID:     strings.TrimSpace(os.Getenv("GOOGLE_CLIENT_ID")),
+		GoogleClientSecret: strings.TrimSpace(os.Getenv("GOOGLE_CLIENT_SECRET")),
+		GoogleRedirectURL:  strings.TrimSpace(os.Getenv("GOOGLE_REDIRECT_URL")),
+		TurnstileSiteKey:   strings.TrimSpace(os.Getenv("TURNSTILE_SITE_KEY")),
+		TurnstileSecretKey: strings.TrimSpace(os.Getenv("TURNSTILE_SECRET_KEY")),
 	}
 	if err := cfg.validate(); err != nil {
 		return nil, err
@@ -81,6 +93,15 @@ func (c *Config) validate() error {
 	}
 	if c.SMTPHost != "" && c.SMTPFrom == "" {
 		return errors.New("SMTP_FROM is required when SMTP_HOST is set")
+	}
+	if (c.GoogleClientID == "") != (c.GoogleClientSecret == "") {
+		return errors.New("GOOGLE_CLIENT_ID and GOOGLE_CLIENT_SECRET must be set together")
+	}
+	if c.GoogleRedirectURL == "" {
+		c.GoogleRedirectURL = c.AllowedOrigin + "/api/auth/google/callback"
+	}
+	if (c.TurnstileSiteKey == "") != (c.TurnstileSecretKey == "") {
+		return errors.New("TURNSTILE_SITE_KEY and TURNSTILE_SECRET_KEY must be set together")
 	}
 	return nil
 }

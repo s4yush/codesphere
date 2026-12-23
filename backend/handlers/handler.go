@@ -9,8 +9,10 @@ import (
 
 	"codesphere/config"
 	"codesphere/executor"
+	"codesphere/google"
 	"codesphere/mailer"
 	"codesphere/middleware"
+	"codesphere/turnstile"
 	"codesphere/utils"
 
 	"github.com/jackc/pgx/v5"
@@ -23,6 +25,8 @@ type Handler struct {
 	Cfg        *config.Config
 	Runner     *executor.Runner
 	Mailer     *mailer.Mailer
+	Google     *google.Client
+	Turnstile  *turnstile.Client
 	loginFails *middleware.Limiter
 	resetLimit *middleware.Limiter
 	mailLimit  *middleware.Limiter
@@ -34,6 +38,8 @@ func New(db *pgxpool.Pool, cfg *config.Config, runner *executor.Runner, mail *ma
 		Cfg:        cfg,
 		Runner:     runner,
 		Mailer:     mail,
+		Google:     google.New(cfg.GoogleClientID, cfg.GoogleClientSecret, cfg.GoogleRedirectURL),
+		Turnstile:  turnstile.New(cfg.TurnstileSiteKey, cfg.TurnstileSecretKey),
 		loginFails: middleware.NewLimiter(5, 15*time.Minute),
 		resetLimit: middleware.NewLimiter(3, time.Hour),
 		mailLimit:  middleware.NewLimiter(3, time.Hour),

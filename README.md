@@ -1,2 +1,154 @@
-# codesphere
-a coding platform with ultra feature
+# CodeSphere
+
+A coding practice site that you host yourself. People read a question, write code in the browser and check it against hidden tests in C, C++, Java, Python, JavaScript, Go or Rust.
+
+![A solved question with the editor and the test results](docs/images/problem.jpg)
+
+## What it can do
+
+| Part | What you get |
+| --- | --- |
+| Questions | Areas, difficulty, tags, filters, saved questions, hints, an editorial that opens after solving, a question of the day |
+| Editor | Runs on the samples or on your own input, submits against every test, keeps your code, shows your earlier submissions |
+| Roadmap | 13 topics from first programs to number theory. A question joins a topic through its tags |
+| Mock test | Random questions and a clock. Hints, editorials and discussions stay closed until the test ends |
+| Discuss | Posts and replies with code blocks, votes, topics and search. Every question has its own discussions |
+| Accounts | Sign-up by email or with Google, change of username and password, log out on other devices, public profile, leaderboard, progress charts |
+| Admin | Add, edit, import and check questions, manage areas and users, moderate discussions, see a question report and page views |
+
+**Contests** and **Premium** are only entries in the menu so far. They show a "not available yet" page.
+
+| Home | Mock test |
+| --- | --- |
+| ![Home page with progress and leaderboard](docs/images/home.jpg) | ![A running mock test](docs/images/mock.jpg) |
+
+## How it works
+
+```
+Browser --HTTPS--> Caddy
+                     |-- /api/*  --> Go backend --> PostgreSQL
+                     |                   `--> Docker: one short-lived container per test
+                     `-- the rest --> nginx with the React build
+```
+
+Submitted code runs in a new container each time: no network, a read-only file system, no root, and limits on memory, CPU, time and output.
+
+| Folder | Contents |
+| --- | --- |
+| `backend/` | Go API: accounts, questions, submissions, discussions, roadmap, mock tests, admin |
+| `backend/database/migrations/` | Database changes. They run by themselves at every start |
+| `frontend/` | React and Vite |
+| `sandbox/` | One Docker image per language |
+| `scripts/` | Server setup, backup, restore, security check |
+| `docs/` | Longer guides |
+
+## Put it on a server
+
+You need a Linux server (Ubuntu 22.04 or 24.04) with 2 CPUs, 4 GB of memory and 30 GB of disk, and a domain that points to it. No domain yet? `203-0-113-10.sslip.io` points to the server `203.0.113.10` for free, so write your own address that way.
+
+```
+git clone https://github.com/s4yush/codesphere.git
+cd codesphere
+sudo bash scripts/setup-vps.sh
+```
+
+The script installs Docker, opens the ports 22, 80 and 443, asks for your domain, a name and an email address for the admin, creates random passwords, and starts everything. It prints the admin password once, so save it. The first build takes 10 to 20 minutes. Then open `https://YOUR_DOMAIN`; the HTTPS certificate comes by itself.
+
+- Step by step, with fixes for common problems: [docs/VPS.md](docs/VPS.md)
+- Frontend on Vercel, backend on a server: [docs/DEPLOY-VERCEL.md](docs/DEPLOY-VERCEL.md)
+- Backups, email, updates and logs: [docs/OPERATIONS.md](docs/OPERATIONS.md)
+
+## Settings
+
+All settings are in the file `.env`. After a change run `docker compose up -d`.
+
+| Name | Needed | Meaning |
+| --- | --- | --- |
+| `DOMAIN` | yes | Address of the site without `https://` |
+| `POSTGRES_USER`, `POSTGRES_PASSWORD`, `POSTGRES_DB` | yes | Database. Use only letters and numbers in the password |
+| `JWT_SECRET` | yes | Signs the login cookies. Make one with `openssl rand -hex 32` |
+| `ADMIN_USERNAME`, `ADMIN_EMAIL`, `ADMIN_PASSWORD` | yes | First admin account. The password needs 12 or more characters |
+| `MAX_CONCURRENT_RUNS` | no | How many programs may run at the same time. One per CPU is a good value |
+| `SMTP_HOST`, `SMTP_PORT`, `SMTP_USER`, `SMTP_PASSWORD`, `SMTP_FROM` | no | Mail server for password reset and email confirmation |
+| `GOOGLE_CLIENT_ID`, `GOOGLE_CLIENT_SECRET` | no | Turns on "Continue with Google" |
+| `TURNSTILE_SITE_KEY`, `TURNSTILE_SECRET_KEY` | no | Turns on Cloudflare's check against bots on the sign-up page |
+
+### Google sign-in
+
+1. Open the [Clients page of the Google Auth Platform](https://console.cloud.google.com/auth/clients). If Google asks for it, create a project and register the app: any app name, your email address, audience **External**.
+2. Choose **Create client** and the type **Web application**.
+3. Under **Authorized redirect URIs** add `https://YOUR_DOMAIN/api/auth/google/callback`.
+4. Choose **Create** and copy the client ID and the client secret. Google shows the secret only once.
+5. On the **Audience** page choose **Publish app**, so that every Google account can sign in.
+6. Put both values into `.env` and run `docker compose up -d`.
+
+The button appears on the log in and sign-up pages. People choose between all Google accounts of their browser. CodeSphere asks Google only for the email address.
+
+### Cloudflare
+
+**Protection against bots.** Add a widget for your domain in [Turnstile](https://dash.cloudflare.com/?to=/:account/turnstile), then put its site key and secret key into `.env`. This works with any domain.
+
+**Cloudflare in front of the site.** This needs your own domain on Cloudflare. Set the DNS record of the site to **Proxied** and the SSL/TLS mode to **Full (strict)**. Nothing has to change on the server: the `Caddyfile` already trusts Cloudflare's addresses, so the login limits still see the real visitor.
+
+## Add questions
+
+Log in as admin and open **Admin**.
+
+- **Add question** has fields for everything. Choose a roadmap topic there and the question shows up on the Roadmap. After saving, run your own solution against all tests to check them.
+- **Import** takes up to 100 questions as JSON:
+
+```json
+{
+  "problems": [
+    {
+      "title": "Biggest Number",
+      "category": "dsa",
+      "difficulty": "easy",
+      "statement": "Print the biggest of n numbers.",
+      "inputFormat": "The first line has n. The second line has n numbers.",
+      "outputFormat": "One number.",
+      "constraints": "1 <= n <= 1000",
+      "timeLimitMs": 2000,
+      "published": true,
+      "tags": ["array"],
+      "hints": ["Remember the biggest number you have seen so far."],
+      "editorial": "Go through the numbers once and keep the biggest.",
+      "tests": [
+        { "input": "3\n4 9 2\n", "expectedOutput": "9", "isSample": true },
+        { "input": "1\n-5\n", "expectedOutput": "-5", "isSample": false }
+      ]
+    }
+  ]
+}
+```
+
+`category` is the short name of an area: `dsa`, `language` or `problem-solving`. Tests with `isSample` are shown to everyone, the others stay hidden. Programs read the input from standard input and print the answer. Spaces at the end of a line do not matter. Java programs need `public class Main`.
+
+## Work on the code
+
+You need Go 1.26, Node 22, PostgreSQL 16 and Docker.
+
+```
+docker compose build sandbox-c sandbox-cpp sandbox-java sandbox-python sandbox-go sandbox-rust sandbox-javascript
+cp .env.local.example .env      # then fill in the values
+cd backend && go run .          # API on port 8080
+cd frontend && npm install && npm run dev      # site on http://localhost:3000
+```
+
+Tests:
+
+```
+cd backend && go test ./...
+```
+
+The API tests need a PostgreSQL user that may create databases. Without this setting they are skipped:
+
+```
+TEST_DATABASE_URL='postgres://postgres:PASSWORD@localhost:5432/postgres?sslmode=disable' go test ./...
+```
+
+GitHub runs all of them on every push, together with a build of the frontend and scans for known security holes and leaked secrets.
+
+## Security
+
+What is protected and how, and what you have to take care of yourself: [docs/SECURITY.md](docs/SECURITY.md). Most important: the backend controls Docker, so run CodeSphere on a server that holds nothing else, and run `scripts/security-audit.sh` before you invite people.

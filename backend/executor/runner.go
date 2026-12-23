@@ -26,6 +26,7 @@ const (
 	errorLimit     = 2000
 	startupSlackMS = 1500
 	compileTimeout = 25 * time.Second
+	maxFileBytes   = 64 << 20
 )
 
 var (
@@ -251,11 +252,13 @@ func (r *Runner) prepare(ctx context.Context, lang Language, code string) (strin
 	if len(lang.Compile) == 0 {
 		return dir, "", nil
 	}
+	// The compiler runs as another user. Without the open umask, folders it creates
+	// (a Java package, for example) could not be deleted afterwards.
 	res := r.docker(ctx, spec{
 		image:    lang.Image,
 		dir:      dir,
 		writable: true,
-		cmd:      lang.Compile,
+		cmd:      append([]string{"sh", "-c", `umask 0; exec "$@"`, "sh"}, lang.Compile...),
 		env:      lang.Env,
 		memoryMB: 512,
 		cpus:     "1",
@@ -306,6 +309,9 @@ func (r *Runner) docker(ctx context.Context, s spec) result {
 	args := []string{
 		"run", "--rm", "-i", "--name", name,
 		"--network", "none",
+		// Docker would otherwise save everything a program prints to the server's disk.
+		"--log-driver", "none",
+		"--ulimit", fmt.Sprintf("fsize=%d", maxFileBytes),
 		"--memory", mem, "--memory-swap", mem,
 		"--cpus", s.cpus,
 		"--pids-limit", "128",

@@ -52,12 +52,12 @@ export default function Analytics() {
             <thead>
               <tr>
                 <th>Problem</th>
-                <th>Difficulty</th>
-                <th>Language</th>
+                <th className="opt mid">Difficulty</th>
+                <th className="opt">Language</th>
                 <th>Result</th>
-                <th>Tests</th>
-                <th>Runtime</th>
-                <th>When</th>
+                <th className="opt mid">Tests</th>
+                <th className="opt mid">Runtime</th>
+                <th className="opt">When</th>
                 <th />
               </tr>
             </thead>
@@ -68,18 +68,18 @@ export default function Analytics() {
                     <td className="tt">
                       <Link to={`/problems/${s.problemSlug}`}>{s.problemTitle}</Link>
                     </td>
-                    <td>
+                    <td className="opt mid">
                       <span className={`tag t-${s.difficulty[0]}`}>{capitalize(s.difficulty)}</span>
                     </td>
-                    <td>{s.language}</td>
+                    <td className="opt">{s.language}</td>
                     <td>
                       <span className={`vd ${s.verdict === 'accepted' ? 'ok' : 'bad'}`}>{VERDICTS[s.verdict] || s.verdict}</span>
                     </td>
-                    <td>
+                    <td className="opt mid">
                       {s.passed} / {s.total}
                     </td>
-                    <td>{s.runtimeMs} ms</td>
-                    <td>{timeAgo(s.createdAt)}</td>
+                    <td className="opt mid">{s.runtimeMs} ms</td>
+                    <td className="opt">{timeAgo(s.createdAt)}</td>
                     <td className="ac">
                       <button type="button" className="btn2 slim" onClick={() => toggle(s)}>
                         {open?.id === s.id ? 'Hide code' : 'View code'}

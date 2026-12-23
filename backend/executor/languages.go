@@ -65,7 +65,7 @@ var languages = map[string]Language{
 		Compile:    []string{"go", "build", "-o", "main", "main.go"},
 		Run:        []string{"./main"},
 		MemoryMB:   256,
-		Env:        []string{"HOME=/tmp", "GOCACHE=/tmp/gocache", "GOPATH=/tmp/gopath", "CGO_ENABLED=0", "GO111MODULE=off"},
+		Env:        []string{"HOME=/tmp", "GOPATH=/tmp/gopath", "CGO_ENABLED=0", "GO111MODULE=off"},
 	},
 	"rust": {
 		ID:         "rust",

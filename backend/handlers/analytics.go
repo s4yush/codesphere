@@ -10,6 +10,7 @@ var trackedPaths = map[string]bool{
 	"/": true, "/login": true, "/register": true, "/privacy": true, "/terms": true,
 	"/dashboard": true, "/problems": true, "/problems/:slug": true,
 	"/leaderboard": true, "/analytics": true, "/settings": true,
+	"/discuss": true, "/discuss/:id": true, "/roadmap": true, "/mock": true, "/mock/:id": true,
 }
 
 type pageViewRequest struct {

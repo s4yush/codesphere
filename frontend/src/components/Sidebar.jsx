@@ -1,4 +1,5 @@
-import { Link, NavLink } from 'react-router-dom';
+import { useEffect, useRef } from 'react';
+import { Link, NavLink, useLocation } from 'react-router-dom';
 import { useAuth } from '../context/AuthContext';
 import { Icon } from './Icons';
 import { Gem, Logo } from './Graphics';
@@ -11,12 +12,24 @@ const NAV = [
   ['leaderboard', 'Leaderboard', '/leaderboard'],
   ['discuss', 'Discuss', '/discuss'],
   ['roadmap', 'Roadmap', '/roadmap'],
+  ['clock', 'Mock Test', '/mock'],
   ['settings', 'Settings', '/settings']
 ];
 
 export default function Sidebar() {
   const { user } = useAuth();
   const items = user?.role === 'admin' ? [...NAV, ['admin', 'Admin', '/admin']] : NAV;
+  const nav = useRef(null);
+  const { pathname } = useLocation();
+
+  // On phones the menu is one row that scrolls sideways. Keep the open section in view.
+  useEffect(() => {
+    const open = nav.current.querySelector('.on');
+    if (!open) return;
+    const row = nav.current.getBoundingClientRect();
+    const item = open.getBoundingClientRect();
+    nav.current.scrollLeft += item.left - row.left - (row.width - item.width) / 2;
+  }, [pathname]);
 
   return (
     <aside>
@@ -27,7 +40,7 @@ export default function Sidebar() {
           <small>Practice &bull; Learn &bull; Grow</small>
         </div>
       </Link>
-      <nav aria-label="Main">
+      <nav aria-label="Main" ref={nav}>
         {items.map(([icon, label, path]) => (
           <NavLink key={path} to={path} title={label} className={({ isActive }) => (isActive ? 'on' : undefined)}>
             <Icon name={icon} />

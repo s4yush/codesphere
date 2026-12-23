@@ -17,7 +17,11 @@ Disallow: /dashboard
 Disallow: /problems
 Disallow: /leaderboard
 Disallow: /analytics
+Disallow: /discuss
+Disallow: /roadmap
+Disallow: /mock
 Disallow: /settings
+Disallow: /welcome
 Disallow: /admin
 Disallow: /u/
 Disallow: /reset-password

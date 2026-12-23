@@ -18,6 +18,9 @@ func TestValidateAccepts(t *testing.T) {
 	if !c.CookieSecure {
 		t.Error("https origin must enable secure cookies")
 	}
+	if c.GoogleRedirectURL != "https://www.example.org/api/auth/google/callback" {
+		t.Errorf("unexpected Google redirect address %q", c.GoogleRedirectURL)
+	}
 }
 
 func TestValidateRejects(t *testing.T) {
@@ -31,6 +34,8 @@ func TestValidateRejects(t *testing.T) {
 		"http origin":        func(c *Config) { c.AllowedOrigin = "http://www.example.org" },
 		"weak admin":         func(c *Config) { c.AdminPassword = "short" },
 		"smtp without from":  func(c *Config) { c.SMTPHost = "smtp.example.org" },
+		"half of google":     func(c *Config) { c.GoogleClientID = "id" },
+		"half of turnstile":  func(c *Config) { c.TurnstileSecretKey = "secret" },
 	}
 	for name, mutate := range cases {
 		c := valid()

@@ -1,7 +1,9 @@
 package handlers
 
 import (
+	"context"
 	"errors"
+	"log"
 	"net/http"
 	"net/mail"
 	"regexp"
@@ -36,9 +38,10 @@ type botFields struct {
 
 type registerRequest struct {
 	botFields
-	Username string `json:"username"`
-	Email    string `json:"email"`
-	Password string `json:"password"`
+	Username   string `json:"username"`
+	Email      string `json:"email"`
+	Password   string `json:"password"`
+	HumanCheck string `json:"humanCheck"`
 }
 
 type loginRequest struct {
@@ -77,14 +80,67 @@ func weakPassword(password, username, email string) string {
 	return ""
 }
 
-func (h *Handler) startSession(w http.ResponseWriter, status int, u models.User) {
-	token, err := middleware.Sign([]byte(h.Cfg.JWTSecret), u.ID, u.Role, h.Cfg.TokenTTL)
+const userColumns = `id, username, email, role, created_at, email_verified_at IS NOT NULL, profile_public,
+	is_blocked, password_hash, google_id IS NOT NULL, session_version`
+
+func scanUser(row pgx.Row) (models.User, error) {
+	var u models.User
+	err := row.Scan(&u.ID, &u.Username, &u.Email, &u.Role, &u.CreatedAt, &u.EmailVerified, &u.ProfilePublic,
+		&u.Blocked, &u.PasswordHash, &u.GoogleConnected, &u.SessionVersion)
+	u.HasPassword = u.PasswordHash != ""
+	return u, err
+}
+
+func (h *Handler) userByID(ctx context.Context, id int64) (models.User, error) {
+	return scanUser(h.DB.QueryRow(ctx, `SELECT `+userColumns+` FROM users WHERE id = $1`, id))
+}
+
+// CheckSession ends sessions that are older than the last password change or belong to a blocked account.
+func (h *Handler) CheckSession(ctx context.Context, id int64, version int) error {
+	var current int
+	var blocked bool
+	err := h.DB.QueryRow(ctx, `SELECT session_version, is_blocked FROM users WHERE id = $1`, id).Scan(&current, &blocked)
+	switch {
+	case errors.Is(err, pgx.ErrNoRows):
+		return middleware.ErrSessionEnded
+	case err != nil:
+		return err
+	case blocked:
+		return middleware.ErrBlocked
+	case current != version:
+		return middleware.ErrSessionEnded
+	}
+	return nil
+}
+
+func (h *Handler) setSession(w http.ResponseWriter, u models.User) error {
+	token, err := middleware.Sign([]byte(h.Cfg.JWTSecret), u.ID, u.Role, u.SessionVersion, h.Cfg.TokenTTL)
 	if err != nil {
+		return err
+	}
+	middleware.SetSession(w, token, h.Cfg.TokenTTL, h.Cfg.CookieSecure)
+	return nil
+}
+
+func (h *Handler) startSession(w http.ResponseWriter, status int, u models.User) {
+	if err := h.setSession(w, u); err != nil {
 		serverError(w, err)
 		return
 	}
-	middleware.SetSession(w, token, h.Cfg.TokenTTL, h.Cfg.CookieSecure)
 	utils.JSON(w, status, u)
+}
+
+// AuthOptions tells the page which ways of signing up this site offers.
+func (h *Handler) AuthOptions(w http.ResponseWriter, r *http.Request) {
+	siteKey := ""
+	if h.Turnstile.Enabled() {
+		siteKey = h.Turnstile.SiteKey
+	}
+	utils.JSON(w, http.StatusOK, map[string]any{
+		"google":    h.Google.Enabled(),
+		"email":     h.Mailer.Enabled(),
+		"turnstile": siteKey,
+	})
 }
 
 func (h *Handler) Register(w http.ResponseWriter, r *http.Request) {
@@ -110,16 +166,26 @@ func (h *Handler) Register(w http.ResponseWriter, r *http.Request) {
 		utils.Error(w, http.StatusBadRequest, msg)
 		return
 	}
+	if h.Turnstile.Enabled() {
+		human, err := h.Turnstile.Verify(r.Context(), in.HumanCheck)
+		if err != nil {
+			log.Printf("turnstile: %v", err)
+			utils.Error(w, http.StatusServiceUnavailable, "the human check is not available right now, try again in a minute")
+			return
+		}
+		if !human {
+			utils.Error(w, http.StatusBadRequest, "the human check failed or expired, try it again")
+			return
+		}
+	}
 	hash, err := bcrypt.GenerateFromPassword([]byte(in.Password), bcryptCost)
 	if err != nil {
 		serverError(w, err)
 		return
 	}
-	var u models.User
-	err = h.DB.QueryRow(r.Context(),
-		`INSERT INTO users (username, email, password_hash) VALUES ($1, $2, $3)
-		 RETURNING id, username, email, role, created_at, email_verified_at IS NOT NULL, profile_public`,
-		in.Username, in.Email, string(hash)).Scan(&u.ID, &u.Username, &u.Email, &u.Role, &u.CreatedAt, &u.EmailVerified, &u.ProfilePublic)
+	u, err := scanUser(h.DB.QueryRow(r.Context(),
+		`INSERT INTO users (username, email, password_hash) VALUES ($1, $2, $3) RETURNING `+userColumns,
+		in.Username, in.Email, string(hash)))
 	if pgCode(err) == "23505" {
 		utils.Error(w, http.StatusConflict, "username or email is already registered")
 		return
@@ -151,12 +217,9 @@ func (h *Handler) Login(w http.ResponseWriter, r *http.Request) {
 		utils.Error(w, http.StatusTooManyRequests, "too many failed attempts, try again in 15 minutes")
 		return
 	}
-	var u models.User
-	err := h.DB.QueryRow(r.Context(),
-		`SELECT id, username, email, role, created_at, password_hash, email_verified_at IS NOT NULL, profile_public, is_blocked FROM users
-		 WHERE lower(email) = $1 OR lower(username) = $1 LIMIT 1`,
-		identifier).Scan(&u.ID, &u.Username, &u.Email, &u.Role, &u.CreatedAt, &u.PasswordHash, &u.EmailVerified, &u.ProfilePublic, &u.Blocked)
-	if errors.Is(err, pgx.ErrNoRows) {
+	u, err := scanUser(h.DB.QueryRow(r.Context(),
+		`SELECT `+userColumns+` FROM users WHERE lower(email) = $1 OR lower(username) = $1 LIMIT 1`, identifier))
+	if errors.Is(err, pgx.ErrNoRows) || (err == nil && !u.HasPassword) {
 		_ = bcrypt.CompareHashAndPassword(dummyHash, []byte(in.Password))
 		h.loginFails.Hit(identifier)
 		utils.Error(w, http.StatusUnauthorized, "invalid credentials")
@@ -186,22 +249,9 @@ func (h *Handler) Logout(w http.ResponseWriter, r *http.Request) {
 
 func (h *Handler) Me(w http.ResponseWriter, r *http.Request) {
 	id, _ := middleware.IdentityFrom(r.Context())
-	var u models.User
-	err := h.DB.QueryRow(r.Context(),
-		`SELECT id, username, email, role, created_at, email_verified_at IS NOT NULL, profile_public, is_blocked FROM users WHERE id = $1`, id.ID,
-	).Scan(&u.ID, &u.Username, &u.Email, &u.Role, &u.CreatedAt, &u.EmailVerified, &u.ProfilePublic, &u.Blocked)
-	if errors.Is(err, pgx.ErrNoRows) {
-		middleware.ClearSession(w, h.Cfg.CookieSecure)
-		utils.Error(w, http.StatusUnauthorized, "account not found")
-		return
-	}
+	u, err := h.userByID(r.Context(), id.ID)
 	if err != nil {
 		serverError(w, err)
-		return
-	}
-	if u.Blocked {
-		middleware.ClearSession(w, h.Cfg.CookieSecure)
-		utils.Error(w, http.StatusForbidden, "this account is disabled")
 		return
 	}
 	utils.JSON(w, http.StatusOK, u)

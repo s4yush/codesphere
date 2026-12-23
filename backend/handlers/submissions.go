@@ -141,6 +141,8 @@ func (h *Handler) RunCode(w http.ResponseWriter, r *http.Request) {
 }
 
 func (h *Handler) Submit(w http.ResponseWriter, r *http.Request) {
+	// Judging takes a while. An answer sent just before a mock test ends must still count.
+	received := time.Now()
 	id, _ := middleware.IdentityFrom(r.Context())
 	var in runRequest
 	if !utils.Decode(w, r, &in) || !validateRun(w, &in) {
@@ -178,9 +180,9 @@ func (h *Handler) Submit(w http.ResponseWriter, r *http.Request) {
 
 	var submissionID int64
 	err = h.DB.QueryRow(r.Context(),
-		`INSERT INTO submissions (user_id, problem_id, language, code, verdict, passed, total, runtime_ms, error)
-		 VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9) RETURNING id`,
-		id.ID, p.ID, in.Language, in.Code, report.Verdict, report.Passed, report.Total, report.RuntimeMS, report.Error,
+		`INSERT INTO submissions (user_id, problem_id, language, code, verdict, passed, total, runtime_ms, error, created_at)
+		 VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10) RETURNING id`,
+		id.ID, p.ID, in.Language, in.Code, report.Verdict, report.Passed, report.Total, report.RuntimeMS, report.Error, received,
 	).Scan(&submissionID)
 	if err != nil {
 		serverError(w, err)

@@ -17,6 +17,14 @@ export function timeAgo(iso) {
 export const monthYear = (iso) =>
   new Date(iso).toLocaleDateString(undefined, { month: 'short', year: 'numeric' });
 
+const two = (n) => String(n).padStart(2, '0');
+
+export function clock(seconds) {
+  const hours = Math.floor(seconds / 3600);
+  const rest = `${two(Math.floor(seconds / 60) % 60)}:${two(seconds % 60)}`;
+  return hours > 0 ? `${hours}:${rest}` : rest;
+}
+
 export const VERDICTS = {
   accepted: 'Accepted',
   wrong_answer: 'Wrong Answer',

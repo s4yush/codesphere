@@ -23,9 +23,9 @@ export default function StatsPanel() {
               <tr>
                 <th>Question</th>
                 <th>Submissions</th>
-                <th>Accepted</th>
+                <th className="opt">Accepted</th>
                 <th>Acceptance</th>
-                <th>Solvers</th>
+                <th className="opt">Solvers</th>
               </tr>
             </thead>
             <tbody>
@@ -33,9 +33,9 @@ export default function StatsPanel() {
                 <tr key={r.id}>
                   <td className="tt">{r.title}</td>
                   <td>{r.submissions}</td>
-                  <td>{r.accepted}</td>
+                  <td className="opt">{r.accepted}</td>
                   <td>{r.submissions ? `${Math.round((r.accepted / r.submissions) * 100)}%` : '-'}</td>
-                  <td>{r.solvers}</td>
+                  <td className="opt">{r.solvers}</td>
                 </tr>
               ))}
             </tbody>

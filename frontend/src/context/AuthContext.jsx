@@ -38,6 +38,7 @@ export function AuthProvider({ children }) {
       user,
       loading,
       logout,
+      update: setUser,
       refresh: async () => setUser(await api.me()),
       login: async (credentials) => {
         const data = await api.login(credentials);

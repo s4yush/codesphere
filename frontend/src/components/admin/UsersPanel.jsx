@@ -41,10 +41,9 @@ export default function UsersPanel() {
             <thead>
               <tr>
                 <th>User</th>
-                <th>Email</th>
-                <th>Role</th>
-                <th>Solved</th>
-                <th>Joined</th>
+                <th className="opt">Role</th>
+                <th className="opt">Solved</th>
+                <th className="opt mid">Joined</th>
                 <th>Status</th>
                 <th />
               </tr>
@@ -52,13 +51,16 @@ export default function UsersPanel() {
             <tbody>
               {users.map((u) => (
                 <tr key={u.id}>
-                  <td className="tt">{u.username}</td>
-                  <td>
-                    {u.email} {u.verified ? '' : '(unverified)'}
+                  <td className="tt">
+                    {u.username}
+                    <small>
+                      {u.email}
+                      {!u.verified && ' (unverified)'}
+                    </small>
                   </td>
-                  <td>{u.role}</td>
-                  <td>{u.solved}</td>
-                  <td>{monthYear(u.createdAt)}</td>
+                  <td className="opt">{u.role}</td>
+                  <td className="opt">{u.solved}</td>
+                  <td className="opt mid">{monthYear(u.createdAt)}</td>
                   <td>{u.blocked ? 'Blocked' : 'Active'}</td>
                   <td className="ac">
                     {u.id !== me.id && (

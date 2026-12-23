@@ -1,0 +1,60 @@
+import { useState } from 'react';
+import { api } from '../../api/client';
+import { timeAgo } from '../../utils/format';
+import RichText from '../RichText';
+import Byline from './Byline';
+import CommentForm from './CommentForm';
+import VoteButton from './VoteButton';
+
+// act(promise) saves a change and shows the thread the server answers with.
+export default function Comment({ comment, canReply, admin, onReply, act, onError }) {
+  const [editing, setEditing] = useState(false);
+
+  if (comment.deleted) return <p className="empty">This comment was deleted.</p>;
+
+  const remove = () => {
+    if (window.confirm('Delete this comment?')) act(api.deleteComment(comment.id)).catch((e) => onError(e.message));
+  };
+
+  return (
+    <article className="comment">
+      <p className="by">
+        <Byline author={comment.author} /> <time dateTime={comment.createdAt}>{timeAgo(comment.createdAt)}</time>
+        {comment.editedAt && <span>edited</span>}
+      </p>
+      {editing ? (
+        <CommentForm
+          initial={comment.body}
+          label="Save"
+          save={async (body) => {
+            await act(api.updateComment(comment.id, body));
+            setEditing(false);
+          }}
+          onCancel={() => setEditing(false)}
+        />
+      ) : (
+        <>
+          <RichText text={comment.body} />
+          <div className="does">
+            <VoteButton votes={comment.votes} voted={comment.voted} send={(on) => api.voteComment(comment.id, on)} onError={onError} />
+            {canReply && (
+              <button type="button" className="linkbtn" onClick={onReply}>
+                Reply
+              </button>
+            )}
+            {comment.mine && (
+              <button type="button" className="linkbtn" onClick={() => setEditing(true)}>
+                Edit
+              </button>
+            )}
+            {(comment.mine || admin) && (
+              <button type="button" className="linkbtn" onClick={remove}>
+                Delete
+              </button>
+            )}
+          </div>
+        </>
+      )}
+    </article>
+  );
+}

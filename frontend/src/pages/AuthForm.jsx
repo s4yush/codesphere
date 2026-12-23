@@ -1,9 +1,22 @@
 import { useRef, useState } from 'react';
-import { Link, Navigate, useLocation, useNavigate } from 'react-router-dom';
+import { Link, Navigate, useLocation, useNavigate, useSearchParams } from 'react-router-dom';
+import GoogleButton from '../components/GoogleButton';
+import HumanCheck from '../components/HumanCheck';
 import Loader from '../components/Loader';
 import PublicShell from '../components/PublicShell';
 import { useAuth } from '../context/AuthContext';
+import { useAuthOptions } from '../hooks/useAuthOptions';
 import { useMeta } from '../hooks/useMeta';
+
+const GOOGLE_ERRORS = {
+  cancelled: 'You cancelled the Google sign-in.',
+  expired: 'The Google sign-in took too long or was opened twice. Try again.',
+  unavailable: 'The Google sign-in did not work. Try again in a minute.',
+  unverified: 'Google has not confirmed the email address of this Google account.',
+  blocked: 'This account is disabled.',
+  password: 'An account with this email already exists. Log in with your password, then connect Google in Settings.',
+  'in-use': 'The account with this email uses a different Google account.'
+};
 
 export default function AuthForm({ mode }) {
   const register = mode === 'register';
@@ -11,15 +24,20 @@ export default function AuthForm({ mode }) {
   const navigate = useNavigate();
   const location = useLocation();
   const startedAt = useRef(Date.now());
+  const [params] = useSearchParams();
+  const options = useAuthOptions();
   const [values, setValues] = useState({ username: '', email: '', identifier: '', password: '', website: '' });
-  const [error, setError] = useState('');
+  const [error, setError] = useState(() => GOOGLE_ERRORS[params.get('google')] || '');
   const [busy, setBusy] = useState(false);
+  const [human, setHuman] = useState({ token: '', round: 0 });
   const destination = location.state?.from || '/dashboard';
 
   useMeta(register ? 'Create your account' : 'Log in', register ? 'Create a CodeSphere account to practice coding problems.' : 'Log in to CodeSphere.');
 
   if (loading) return <Loader />;
   if (user) return <Navigate to={destination} replace />;
+  if (!options) return <Loader />;
+  const humanCheck = register && options.turnstile;
 
   const set = (key) => (event) => setValues((v) => ({ ...v, [key]: event.target.value }));
 
@@ -36,13 +54,15 @@ export default function AuthForm({ mode }) {
         // The server rejects sign-ups sent within 3 seconds, which autofill can beat.
         const wait = 3300 - (Date.now() - startedAt.current);
         if (wait > 0) await new Promise((resolve) => setTimeout(resolve, wait));
-        await signUp({ username: values.username.trim(), email: values.email.trim(), password: values.password, website: values.website, startedAt: startedAt.current });
+        await signUp({ username: values.username.trim(), email: values.email.trim(), password: values.password, website: values.website, startedAt: startedAt.current, humanCheck: human.token });
       } else {
         await login({ identifier: values.identifier.trim(), password: values.password, website: values.website, startedAt: startedAt.current });
       }
       navigate(destination, { replace: true });
     } catch (e) {
       setError(e.message);
+      // A check only counts once, so the next try needs a new one.
+      setHuman((h) => ({ token: '', round: h.round + 1 }));
     } finally {
       setBusy(false);
     }
@@ -53,6 +73,12 @@ export default function AuthForm({ mode }) {
       <form className="glass authcard" onSubmit={submit}>
         <h1>{register ? 'Create your account' : 'Log in'}</h1>
         <p className="note">{register ? 'Start practicing DSA, languages and problem solving.' : 'Welcome back to CodeSphere.'}</p>
+        {options.google && (
+          <>
+            <GoogleButton next={destination}>Continue with Google</GoogleButton>
+            <p className="or">or use your email</p>
+          </>
+        )}
         <div className="hp" aria-hidden="true">
           <label>
             Website
@@ -86,15 +112,16 @@ export default function AuthForm({ mode }) {
             <Link to="/forgot-password">Forgot your password?</Link>
           </p>
         )}
+        {humanCheck && <HumanCheck key={human.round} siteKey={options.turnstile} onToken={(token) => setHuman((h) => ({ ...h, token }))} />}
         {error && (
           <p className="err" role="alert">
             {error}
           </p>
         )}
-        <button className="btn2 primary block" type="submit" disabled={busy}>
+        <button className="btn2 primary block" type="submit" disabled={busy || (humanCheck && !human.token)}>
           {busy ? 'Please wait...' : register ? 'Create account' : 'Log in'}
         </button>
-        {register && (
+        {(register || options.google) && (
           <p className="note small">
             By creating an account you agree to the <Link to="/terms">Terms</Link> and the <Link to="/privacy">Privacy Policy</Link>.
           </p>

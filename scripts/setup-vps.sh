@@ -16,7 +16,6 @@ if command -v ufw >/dev/null 2>&1; then
   ufw allow 22/tcp
   ufw allow 80/tcp
   ufw allow 443/tcp
-  ufw allow 443/udp
   ufw --force enable
 fi
 
@@ -40,12 +39,16 @@ JWT_SECRET=$JWT
 ADMIN_USERNAME=$ADMIN_USER
 ADMIN_EMAIL=$ADMIN_EMAIL
 ADMIN_PASSWORD=$ADMIN_PASS
-MAX_CONCURRENT_RUNS=4
+MAX_CONCURRENT_RUNS=$(nproc)
 SMTP_HOST=
 SMTP_PORT=587
 SMTP_USER=
 SMTP_PASSWORD=
 SMTP_FROM=
+GOOGLE_CLIENT_ID=
+GOOGLE_CLIENT_SECRET=
+TURNSTILE_SITE_KEY=
+TURNSTILE_SECRET_KEY=
 ENVFILE
   echo
   echo "Admin login: $ADMIN_USER / $ADMIN_PASS"
@@ -55,7 +58,7 @@ fi
 
 # The proxy container runs without root overrides, so its config must be world-readable.
 chmod a+r Caddyfile Caddyfile.api
-mkdir -p /tmp/codesphere-runs
+mkdir -p /var/lib/codesphere-runs
 docker compose up -d --build
 docker compose ps
 echo

@@ -2,9 +2,9 @@ import { Link } from 'react-router-dom';
 import { Icon } from '../Icons';
 
 const ACTIONS = [
-  ['contests', 'Start a Contest', '/contests'],
   ['code', 'Practice DSA', '/problems?category=dsa'],
-  ['play', 'Take a Mock Test', '/mock'],
+  ['roadmap', 'Follow the Roadmap', '/roadmap'],
+  ['clock', 'Take a Mock Test', '/mock'],
   ['crown', 'View Leaderboard', '/leaderboard']
 ];
 

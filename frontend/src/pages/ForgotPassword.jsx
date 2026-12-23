@@ -1,11 +1,14 @@
 import { useRef, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { api } from '../api/client';
+import Loader from '../components/Loader';
 import PublicShell from '../components/PublicShell';
+import { useAuthOptions } from '../hooks/useAuthOptions';
 import { useMeta } from '../hooks/useMeta';
 
 export default function ForgotPassword() {
   useMeta('Reset your password', 'Request a link to reset your CodeSphere password.', { noindex: true });
+  const options = useAuthOptions();
   const startedAt = useRef(Date.now());
   const [email, setEmail] = useState('');
   const [website, setWebsite] = useState('');
@@ -26,6 +29,22 @@ export default function ForgotPassword() {
       setBusy(false);
     }
   };
+
+  if (!options) return <Loader />;
+  if (!options.email) {
+    return (
+      <PublicShell>
+        <section className="glass authcard">
+          <h1>Reset your password</h1>
+          <p className="note">This site cannot send emails yet, so a password cannot be reset by email.</p>
+          {options.google && <p className="note">Did you sign up with a Gmail address? Then press &ldquo;Continue with Google&rdquo; on the log in page. After that you can set a new password in Settings.</p>}
+          <p className="note">
+            <Link to="/login">Back to log in</Link>
+          </p>
+        </section>
+      </PublicShell>
+    );
+  }
 
   return (
     <PublicShell>

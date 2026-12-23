@@ -1,8 +1,12 @@
 package executor
 
 import (
+	"context"
+	"os"
+	"path/filepath"
 	"strings"
 	"testing"
+	"time"
 	"unicode/utf8"
 )
 
@@ -61,5 +65,54 @@ func TestLookup(t *testing.T) {
 	}
 	if len(List()) != 7 {
 		t.Errorf("expected 7 languages, got %d", len(List()))
+	}
+}
+
+// A stand-in docker command echoes its arguments, so the limits can be checked without Docker.
+func TestSandboxLimits(t *testing.T) {
+	bin := t.TempDir()
+	if err := os.WriteFile(filepath.Join(bin, "docker"), []byte("#!/bin/sh\necho \"$@\"\n"), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	t.Setenv("PATH", bin+string(os.PathListSeparator)+os.Getenv("PATH"))
+	res := New(t.TempDir(), 1).docker(context.Background(), spec{
+		image: "img", dir: "/runs/x", cmd: []string{"./main"}, memoryMB: 256, cpus: "0.5", timeout: 5 * time.Second,
+	})
+	for _, want := range []string{
+		"--network none", "--log-driver none", "--ulimit fsize=67108864", "--memory 256m", "--memory-swap 256m",
+		"--pids-limit 128", "--user 65534:65534", "--cap-drop ALL", "--read-only", "-v /runs/x:/work:ro", "img ./main",
+	} {
+		if !strings.Contains(res.stdout, want) {
+			t.Errorf("docker arguments lack %q: %s", want, res.stdout)
+		}
+	}
+}
+
+// The stand-in docker command runs the compile step for real, leaving out the container options.
+func TestCompileLeavesNothingBehind(t *testing.T) {
+	bin := t.TempDir()
+	script := `#!/bin/sh
+while [ "$1" != "-v" ]; do shift; done
+cd "${2%%:*}" || exit 1
+while [ "$1" != "img" ]; do shift; done
+shift
+exec "$@"
+`
+	if err := os.WriteFile(filepath.Join(bin, "docker"), []byte(script), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	t.Setenv("PATH", bin+string(os.PathListSeparator)+os.Getenv("PATH"))
+	runs := t.TempDir()
+	lang := Language{Image: "img", SourceFile: "Main.java", Compile: []string{"mkdir", "-p", "a/b c"}}
+	dir, msg, err := New(runs, 1).prepare(context.Background(), lang, "code")
+	if err != nil || msg != "" {
+		t.Fatalf("prepare: %v %q", err, msg)
+	}
+	info, err := os.Stat(filepath.Join(dir, "a", "b c"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if info.Mode().Perm() != 0o777 {
+		t.Errorf("folder made by the compiler has mode %o, the backend could not empty it", info.Mode().Perm())
 	}
 }

@@ -17,8 +17,11 @@ type ProblemSummary struct {
 	CategorySlug string   `json:"categorySlug"`
 	Difficulty   string   `json:"difficulty"`
 	Solved       bool     `json:"solved"`
+	Attempted    bool     `json:"attempted"`
 	Bookmarked   bool     `json:"bookmarked"`
 	Tags         []string `json:"tags"`
+	// Acceptance is the share of accepted submissions in percent, or nil before the first one.
+	Acceptance *int `json:"acceptance"`
 }
 
 type TestCase struct {
@@ -39,6 +42,9 @@ type ProblemDetail struct {
 	Hints           []string   `json:"hints"`
 	Editorial       string     `json:"editorial,omitempty"`
 	EditorialLocked bool       `json:"editorialLocked"`
+	Discussions     int        `json:"discussions"`
+	Prev            string     `json:"prev,omitempty"`
+	Next            string     `json:"next,omitempty"`
 	Samples         []TestCase `json:"samples,omitempty"`
 	Tests           []TestCase `json:"tests,omitempty"`
 }

@@ -38,13 +38,18 @@ func (h *Handler) Categories(w http.ResponseWriter, r *http.Request) {
 	utils.JSON(w, http.StatusOK, out)
 }
 
+// problemProgress needs the user's id as $1 and a problem called p.
+const problemProgress = `
+	EXISTS (SELECT 1 FROM submissions s WHERE s.problem_id = p.id AND s.user_id = $1 AND s.verdict = 'accepted') AS solved,
+	EXISTS (SELECT 1 FROM submissions s WHERE s.problem_id = p.id AND s.user_id = $1) AS attempted,
+	EXISTS (SELECT 1 FROM bookmarks b WHERE b.problem_id = p.id AND b.user_id = $1),
+	(SELECT round(100.0 * count(*) FILTER (WHERE s.verdict = 'accepted') / NULLIF(count(*), 0))::int FROM submissions s WHERE s.problem_id = p.id)`
+
 func (h *Handler) ListProblems(w http.ResponseWriter, r *http.Request) {
 	id, _ := middleware.IdentityFrom(r.Context())
 	q := r.URL.Query()
 	rows, err := h.DB.Query(r.Context(),
-		`SELECT p.id, p.slug, p.title, c.slug, c.name, p.difficulty, p.tags,
-		   EXISTS (SELECT 1 FROM submissions s WHERE s.problem_id = p.id AND s.user_id = $1 AND s.verdict = 'accepted'),
-		   EXISTS (SELECT 1 FROM bookmarks b WHERE b.problem_id = p.id AND b.user_id = $1)
+		`SELECT p.id, p.slug, p.title, c.slug, c.name, p.difficulty, p.tags, `+problemProgress+`
 		 FROM problems p JOIN categories c ON c.id = p.category_id
 		 WHERE p.published
 		   AND ($2::text = '' OR c.slug = $2)
@@ -63,7 +68,8 @@ func (h *Handler) ListProblems(w http.ResponseWriter, r *http.Request) {
 	out := []models.ProblemSummary{}
 	for rows.Next() {
 		var p models.ProblemSummary
-		if err := rows.Scan(&p.ID, &p.Slug, &p.Title, &p.CategorySlug, &p.Category, &p.Difficulty, &p.Tags, &p.Solved, &p.Bookmarked); err != nil {
+		if err := rows.Scan(&p.ID, &p.Slug, &p.Title, &p.CategorySlug, &p.Category, &p.Difficulty, &p.Tags,
+			&p.Solved, &p.Attempted, &p.Bookmarked, &p.Acceptance); err != nil {
 			serverError(w, err)
 			return
 		}
@@ -79,17 +85,21 @@ func (h *Handler) ListProblems(w http.ResponseWriter, r *http.Request) {
 func (h *Handler) GetProblem(w http.ResponseWriter, r *http.Request) {
 	id, _ := middleware.IdentityFrom(r.Context())
 	var p models.ProblemDetail
+	// The neighbours are the ones before and after it in the problem list.
 	err := h.DB.QueryRow(r.Context(),
 		`SELECT p.id, p.slug, p.title, c.slug, c.name, p.difficulty, p.statement,
 		        p.input_format, p.output_format, p.constraints_text, p.time_limit_ms, p.published,
-		        p.tags, p.hints, p.editorial,
-		        EXISTS (SELECT 1 FROM submissions s WHERE s.problem_id = p.id AND s.user_id = $2 AND s.verdict = 'accepted'),
-		        EXISTS (SELECT 1 FROM bookmarks b WHERE b.problem_id = p.id AND b.user_id = $2)
+		        p.tags, p.hints, p.editorial, (SELECT count(*) FROM threads t WHERE t.problem_id = p.id),
+		        COALESCE(near.prev, ''), COALESCE(near.next, ''), `+problemProgress+`
 		 FROM problems p JOIN categories c ON c.id = p.category_id
-		 WHERE p.slug = $1 AND p.published`, r.PathValue("slug"), id.ID,
+		 JOIN (SELECT p2.id, lag(p2.slug) OVER list AS prev, lead(p2.slug) OVER list AS next
+		       FROM problems p2 JOIN categories c2 ON c2.id = p2.category_id WHERE p2.published
+		       WINDOW list AS (ORDER BY c2.position, p2.id)) near ON near.id = p.id
+		 WHERE p.slug = $2 AND p.published`, id.ID, r.PathValue("slug"),
 	).Scan(&p.ID, &p.Slug, &p.Title, &p.CategorySlug, &p.Category, &p.Difficulty, &p.Statement,
 		&p.InputFormat, &p.OutputFormat, &p.Constraints, &p.TimeLimitMS, &p.Published,
-		&p.Tags, &p.Hints, &p.Editorial, &p.Solved, &p.Bookmarked)
+		&p.Tags, &p.Hints, &p.Editorial, &p.Discussions, &p.Prev, &p.Next,
+		&p.Solved, &p.Attempted, &p.Bookmarked, &p.Acceptance)
 	if errors.Is(err, pgx.ErrNoRows) {
 		utils.Error(w, http.StatusNotFound, "problem not found")
 		return

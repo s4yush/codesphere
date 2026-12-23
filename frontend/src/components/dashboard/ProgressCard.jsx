@@ -30,7 +30,8 @@ export default function ProgressCard({ points, range, onRange }) {
       PAD.top + innerH - (v / top) * innerH
     ]);
     const ticks = Array.from({ length: 5 }, (_, i) => i * step);
-    const labelIdx = [...new Set([0, 1, 2, 3, 4].map((k) => Math.round((k * (values.length - 1)) / 4)))];
+    const gaps = width < 480 ? 2 : 4;
+    const labelIdx = [...new Set(Array.from({ length: gaps + 1 }, (_, k) => Math.round((k * (values.length - 1)) / gaps)))];
     const peak = values.indexOf(Math.max(...values));
     return { values, top, innerH, xy, ticks, labelIdx, peak, baseline: PAD.top + innerH };
   }, [points, width, height]);

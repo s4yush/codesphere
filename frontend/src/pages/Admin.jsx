@@ -28,16 +28,19 @@ export default function Admin() {
     api.languages().then(setLanguages).catch(() => setLanguages([]));
   }, [loadCategories, loadProblems]);
 
-  const startNew = () => {
-    setEditing({ detail: null });
+  // The buttons that open the form can be far down the page.
+  const openForm = (detail) => {
+    setEditing({ detail });
     setTab('form');
+    window.scrollTo(0, 0);
   };
+
+  const startNew = () => openForm(null);
 
   const startEdit = async (id) => {
     setError('');
     try {
-      setEditing({ detail: await api.admin.problem(id) });
-      setTab('form');
+      openForm(await api.admin.problem(id));
     } catch (e) {
       setError(e.message);
     }
@@ -57,7 +60,7 @@ export default function Admin() {
 
   const saved = async (id) => {
     await Promise.all([loadProblems(), loadCategories()]);
-    setEditing({ detail: await api.admin.problem(id) });
+    setEditing({ detail: await api.admin.problem(id), notice: 'The question is saved. You can check it below with your own solution.' });
   };
 
   const close = () => {
@@ -107,7 +110,7 @@ export default function Admin() {
 
       {tab === 'form' && editing && (
         <>
-          <ProblemForm key={editing.detail?.id ?? 'new'} categories={categories} detail={editing.detail} onSaved={saved} onCancel={close} />
+          <ProblemForm key={editing.detail?.id ?? 'new'} categories={categories} detail={editing.detail} notice={editing.notice} onSaved={saved} onNew={startNew} onCancel={close} />
           {editing.detail && <VerifyPanel key={`v${editing.detail.id}`} problemId={editing.detail.id} languages={languages} />}
         </>
       )}

@@ -3,7 +3,11 @@ import { useLocation } from 'react-router-dom';
 import { api } from '../api/client';
 import { getConsent } from '../utils/consent';
 
-const normalize = (pathname) => (pathname.startsWith('/problems/') ? '/problems/:slug' : pathname.replace(/\/$/, '') || '/');
+const normalize = (pathname) =>
+  pathname
+    .replace(/\/$/, '')
+    .replace(/^\/problems\/.+/, '/problems/:slug')
+    .replace(/^\/(discuss|mock)\/\d+$/, '/$1/:id') || '/';
 
 export default function Tracker() {
   const { pathname } = useLocation();

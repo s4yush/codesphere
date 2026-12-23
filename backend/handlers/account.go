@@ -8,6 +8,7 @@ import (
 	"errors"
 	"log"
 	"net/http"
+	"strconv"
 	"strings"
 	"time"
 
@@ -39,6 +40,15 @@ type tokenRequest struct {
 
 type profileRequest struct {
 	Public bool `json:"public"`
+}
+
+type passwordRequest struct {
+	Current  string `json:"current"`
+	Password string `json:"password"`
+}
+
+type usernameRequest struct {
+	Username string `json:"username"`
 }
 
 func hashToken(raw string) string {
@@ -160,7 +170,7 @@ func (h *Handler) ResetPassword(w http.ResponseWriter, r *http.Request) {
 		serverError(w, err)
 		return
 	}
-	if _, err := tx.Exec(r.Context(), `UPDATE users SET password_hash = $2 WHERE id = $1`, userID, string(hash)); err != nil {
+	if _, err := tx.Exec(r.Context(), `UPDATE users SET password_hash = $2, session_version = session_version + 1 WHERE id = $1`, userID, string(hash)); err != nil {
 		serverError(w, err)
 		return
 	}
@@ -256,4 +266,104 @@ func (h *Handler) UpdateProfile(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	w.WriteHeader(http.StatusNoContent)
+}
+
+// ChangePassword also ends every other session of the account. Accounts made with Google have
+// no password yet, so they can add one without giving a current one.
+func (h *Handler) ChangePassword(w http.ResponseWriter, r *http.Request) {
+	id, _ := middleware.IdentityFrom(r.Context())
+	var in passwordRequest
+	if !utils.Decode(w, r, &in) {
+		return
+	}
+	u, err := h.userByID(r.Context(), id.ID)
+	if err != nil {
+		serverError(w, err)
+		return
+	}
+	if u.HasPassword {
+		attempts := "password:" + strconv.FormatInt(u.ID, 10)
+		if h.loginFails.Blocked(attempts) {
+			w.Header().Set("Retry-After", "900")
+			utils.Error(w, http.StatusTooManyRequests, "too many failed attempts, try again in 15 minutes")
+			return
+		}
+		if len(in.Current) > 72 || bcrypt.CompareHashAndPassword([]byte(u.PasswordHash), []byte(in.Current)) != nil {
+			h.loginFails.Hit(attempts)
+			utils.Error(w, http.StatusBadRequest, "the current password is wrong")
+			return
+		}
+		h.loginFails.Reset(attempts)
+		if in.Password == in.Current {
+			utils.Error(w, http.StatusBadRequest, "the new password must be different")
+			return
+		}
+	}
+	if msg := weakPassword(in.Password, u.Username, u.Email); msg != "" {
+		utils.Error(w, http.StatusBadRequest, msg)
+		return
+	}
+	hash, err := bcrypt.GenerateFromPassword([]byte(in.Password), bcryptCost)
+	if err != nil {
+		serverError(w, err)
+		return
+	}
+	tx, err := h.DB.Begin(r.Context())
+	if err != nil {
+		serverError(w, err)
+		return
+	}
+	defer tx.Rollback(r.Context())
+	u, err = scanUser(tx.QueryRow(r.Context(),
+		`UPDATE users SET password_hash = $2, session_version = session_version + 1 WHERE id = $1 RETURNING `+userColumns,
+		id.ID, string(hash)))
+	if err != nil {
+		serverError(w, err)
+		return
+	}
+	if _, err := tx.Exec(r.Context(), `DELETE FROM email_tokens WHERE user_id = $1 AND kind = 'reset' AND used_at IS NULL`, id.ID); err != nil {
+		serverError(w, err)
+		return
+	}
+	if err := tx.Commit(r.Context()); err != nil {
+		serverError(w, err)
+		return
+	}
+	h.startSession(w, http.StatusOK, u)
+}
+
+// EndOtherSessions logs the account out everywhere except in the browser that asked.
+func (h *Handler) EndOtherSessions(w http.ResponseWriter, r *http.Request) {
+	id, _ := middleware.IdentityFrom(r.Context())
+	u, err := scanUser(h.DB.QueryRow(r.Context(),
+		`UPDATE users SET session_version = session_version + 1 WHERE id = $1 RETURNING `+userColumns, id.ID))
+	if err != nil {
+		serverError(w, err)
+		return
+	}
+	h.startSession(w, http.StatusOK, u)
+}
+
+func (h *Handler) ChangeUsername(w http.ResponseWriter, r *http.Request) {
+	id, _ := middleware.IdentityFrom(r.Context())
+	var in usernameRequest
+	if !utils.Decode(w, r, &in) {
+		return
+	}
+	in.Username = strings.TrimSpace(in.Username)
+	if !usernamePattern.MatchString(in.Username) {
+		utils.Error(w, http.StatusBadRequest, "username must be 3 to 32 characters: letters, numbers and underscore")
+		return
+	}
+	u, err := scanUser(h.DB.QueryRow(r.Context(),
+		`UPDATE users SET username = $2 WHERE id = $1 RETURNING `+userColumns, id.ID, in.Username))
+	if pgCode(err) == "23505" {
+		utils.Error(w, http.StatusConflict, "this username is taken")
+		return
+	}
+	if err != nil {
+		serverError(w, err)
+		return
+	}
+	utils.JSON(w, http.StatusOK, u)
 }
