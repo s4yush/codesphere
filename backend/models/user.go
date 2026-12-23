@@ -12,6 +12,10 @@ type User struct {
 	EmailVerified   bool      `json:"emailVerified"`
 	HasPassword     bool      `json:"hasPassword"`
 	GoogleConnected bool      `json:"googleConnected"`
+	Bio             string    `json:"bio"`
+	Location        string    `json:"location"`
+	Website         string    `json:"website"`
+	Github          string    `json:"github"`
 	Blocked         bool      `json:"-"`
 	PasswordHash    string    `json:"-"`
 	SessionVersion  int       `json:"-"`

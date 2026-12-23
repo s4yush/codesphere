@@ -12,7 +12,7 @@
 | CSRF | `SameSite=Strict` plus a required `X-Requested-With` header on every state-changing request plus an `Origin` check. |
 | Input handling | Request bodies are size limited (512 KB, admin 4 MB, import 8 MB), unknown JSON fields and trailing data are rejected, control characters and invalid UTF-8 are stripped, every field has length and format validation, and all SQL uses bound parameters. React escapes all output. Posts and comments are shown as text, never as HTML. |
 | Rate limits per IP | 600 requests per minute, 20 logins and 40 Google steps per 10 minutes, 10 sign-ups per hour. After 5 wrong passwords an account waits 15 minutes. |
-| Rate limits per user | 30 runs, 15 submits and 60 votes per minute, 30 comments per 10 minutes, 10 new discussions, 20 mock tests and 20 account changes per hour. |
+| Rate limits per user | 30 runs, 15 submits, 60 votes and 60 saved notes per minute, 30 comments per 10 minutes, 10 new discussions, 20 mock tests and 20 account changes per hour. |
 | Visitor address | Caddy passes on the address of the connection and drops what the visitor claims. Only requests from Cloudflare's own addresses may name the real visitor. |
 | Bot protection | Hidden field and a minimum fill time on sign-up, plus the limits above. With Turnstile keys, Cloudflare checks every sign-up by email. |
 | Headers | API: `nosniff`, `X-Frame-Options: DENY`, `Referrer-Policy`, `Permissions-Policy`, `Cross-Origin-*`, `default-src 'none'` CSP, `Cache-Control: no-store`, HSTS. Frontend: strict CSP. The only foreign address allowed is `challenges.cloudflare.com`, for Turnstile; the editor and the fonts are part of the build. |
@@ -27,7 +27,8 @@
 
 - Reset and verification links carry a random 256 bit token. Only its SHA-256 hash is stored, each link works once, reset links expire after 1 hour and verification links after 24 hours, and requesting a new link cancels the old one.
 - The answer to "forgot password" is the same whether or not the email exists, and is limited per IP and per email.
-- Public profiles show only username, solved counts, badges and recent solves. Users can turn the profile off in Settings. Email addresses are never public.
+- Public profiles show the username, solved counts, activity, languages, topics, badges, recent solves and what people wrote about themselves: a short text, location, website and GitHub name. The website must be an `http` or `https` address, and links are marked `nofollow`. Users can turn the profile off in Settings. Email addresses are never public.
+- Notes on a question are returned only to the account that wrote them.
 - Email verification is recorded but not required to use the site.
 
 ## Risks you must handle yourself

@@ -2,6 +2,7 @@ import { useCallback, useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { api } from '../api/client';
 import RunningTest from '../components/mock/RunningTest';
+import Skeleton from '../components/Skeleton';
 import { useMeta } from '../hooks/useMeta';
 import { capitalize, clock, timeAgo } from '../utils/format';
 
@@ -111,7 +112,7 @@ export default function MockTests() {
             </button>
           </div>
         ) : (
-          <p className="empty">Loading...</p>
+          <Skeleton rows={5} tall label="Loading" />
         )}
       </section>
     );

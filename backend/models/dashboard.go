@@ -59,15 +59,17 @@ type Series struct {
 }
 
 type Dashboard struct {
-	User         DashboardUser   `json:"user"`
-	Streak       int             `json:"streak"`
-	Stats        DashboardStats  `json:"stats"`
-	Progress     []ProgressPoint `json:"progress"`
-	Distribution Distribution    `json:"distribution"`
-	Skills       []Skill         `json:"skills"`
-	Activity     []Activity      `json:"activity"`
-	Leaders      []LeaderRow     `json:"leaders"`
-	Me           *LeaderRow      `json:"me"`
-	Ranked       int             `json:"ranked"`
-	Series       Series          `json:"series"`
+	User         DashboardUser    `json:"user"`
+	Streak       int              `json:"streak"`
+	Stats        DashboardStats   `json:"stats"`
+	Progress     []ProgressPoint  `json:"progress"`
+	Distribution Distribution     `json:"distribution"`
+	SolvedBy     Distribution     `json:"solvedBy"`
+	Calendar     ActivityCalendar `json:"calendar"`
+	Skills       []Skill          `json:"skills"`
+	Activity     []Activity       `json:"activity"`
+	Leaders      []LeaderRow      `json:"leaders"`
+	Me           *LeaderRow       `json:"me"`
+	Ranked       int              `json:"ranked"`
+	Series       Series           `json:"series"`
 }

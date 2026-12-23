@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
+import { currentTheme } from '../hooks/useTheme';
 
 const SCRIPT = 'https://challenges.cloudflare.com/turnstile/v0/api.js?render=explicit';
 let loading = null;
@@ -35,7 +36,7 @@ export default function HumanCheck({ siteKey, onToken }) {
         if (!active) return;
         widget = window.turnstile.render(box.current, {
           sitekey: siteKey,
-          theme: 'dark',
+          theme: currentTheme(),
           size: 'flexible',
           callback: (token) => {
             setFailed(false);

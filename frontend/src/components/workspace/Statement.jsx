@@ -23,7 +23,7 @@ export default function Statement({ problem, hideHints }) {
       {problem.constraints && (
         <>
           <h3>Constraints</h3>
-          <p className="body mono">{problem.constraints}</p>
+          <p className="limits mono">{problem.constraints}</p>
         </>
       )}
       {(problem.samples || []).map((sample, i) => (
@@ -46,13 +46,13 @@ export default function Statement({ problem, hideHints }) {
           <h3>Hints</h3>
           {hints.slice(0, shown).map((hint, i) => (
             <div key={i} className="hint-box">
-              <b>Hint {i + 1}.</b>
+              <b>Hint {i + 1}</b>
               <RichText text={hint} />
             </div>
           ))}
           {shown < hints.length && (
             <div>
-              <button type="button" className="btn2" onClick={() => setShown((n) => n + 1)}>
+              <button type="button" className="btn2 slim" onClick={() => setShown((n) => n + 1)}>
                 Show hint {shown + 1} of {hints.length}
               </button>
             </div>

@@ -11,7 +11,8 @@
     "audit": "npm audit --omit=dev"
   },
   "dependencies": {
-    "@fontsource-variable/inter": "^5.1.0",
+    "@fontsource-variable/geist": "^5.3.1",
+    "@fontsource-variable/geist-mono": "^5.3.1",
     "@monaco-editor/react": "^4.6.0",
     "monaco-editor": "^0.52.0",
     "react": "^18.3.1",

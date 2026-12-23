@@ -1,18 +1,29 @@
 import { useCallback, useEffect, useState } from 'react';
-import { Link, useParams } from 'react-router-dom';
+import { Link, useNavigate, useParams } from 'react-router-dom';
 import { api } from '../api/client';
-import CodeEditor from '../components/CodeEditor';
+import ErrorNote from '../components/ErrorNote';
+import GuestBar from '../components/GuestBar';
 import { Icon } from '../components/Icons';
-import LanguageSelect from '../components/LanguageSelect';
-import OutputPanel from '../components/OutputPanel';
-import MockBar from '../components/problem/MockBar';
-import ProblemDiscussion from '../components/problem/ProblemDiscussion';
-import ProblemSubmissions from '../components/problem/ProblemSubmissions';
-import Statement from '../components/problem/Statement';
 import RichText from '../components/RichText';
+import Skeleton from '../components/Skeleton';
+import SvgDefs from '../components/SvgDefs';
+import Console from '../components/workspace/Console';
+import EditorPanel from '../components/workspace/EditorPanel';
+import MockBar from '../components/workspace/MockBar';
+import NotesTab from '../components/workspace/NotesTab';
+import ProblemDiscussion from '../components/workspace/ProblemDiscussion';
+import ProblemSubmissions from '../components/workspace/ProblemSubmissions';
+import Split from '../components/workspace/Split';
+import Statement from '../components/workspace/Statement';
+import WorkHeader from '../components/workspace/WorkHeader';
+import { useAuth } from '../context/AuthContext';
+import { useUI } from '../context/UIContext';
+import { useLoad } from '../hooks/useLoad';
+import { useMedia } from '../hooks/useMedia';
 import { useMeta } from '../hooks/useMeta';
 import { capitalize } from '../utils/format';
 import { TEMPLATES, loadCode, loadEditorPrefs, loadLanguage, saveCode, saveEditorPrefs, saveLanguage } from '../utils/templates';
+import { saveVersion } from '../utils/versions';
 
 // The running mock test, if this problem is one of its questions.
 const runningTest = (slug) =>
@@ -24,46 +35,50 @@ const runningTest = (slug) =>
 export default function ProblemDetail() {
   const { slug } = useParams();
   // Remount per problem so late responses never land on a different one.
-  return <Loaded key={slug} slug={slug} />;
+  return (
+    <div className="deck">
+      <SvgDefs />
+      <Loaded key={slug} slug={slug} />
+    </div>
+  );
 }
 
 function Loaded({ slug }) {
-  const [data, setData] = useState(null);
-  const [error, setError] = useState('');
-  const [attempt, setAttempt] = useState(0);
-  useMeta(data?.problem.title || 'Problem');
+  const { user } = useAuth();
+  const { data, error, retry } = useLoad(
+    () => Promise.all([api.problem(slug), user ? runningTest(slug) : null]).then(([problem, test]) => ({ problem, test })),
+    [slug, user?.id]
+  );
+  const plain = data && data.problem.statement.replace(/[`*\s]+/g, ' ').trim().slice(0, 150);
+  useMeta(data?.problem.title || 'Problem', plain || null);
 
-  useEffect(() => {
-    let active = true;
-    setError('');
-    Promise.all([api.problem(slug), runningTest(slug)])
-      .then(([problem, test]) => active && setData({ problem, test }))
-      .catch((e) => active && setError(e.message));
-    return () => {
-      active = false;
-    };
-  }, [slug, attempt]);
-
-  if (error) {
+  if (error && !data) {
     return (
-      <div className="glass panel">
-        <p className="err">{error}</p>
-        <div className="actions">
-          <button className="btn2 primary" type="button" onClick={() => setAttempt((n) => n + 1)}>
-            Try again
-          </button>
+      <section className="glass panel alone">
+        <h1>This problem could not be opened</h1>
+        <ErrorNote message={error} onRetry={retry} />
+        <div>
           <Link className="btn2" to="/problems">
             Back to problems
           </Link>
         </div>
+      </section>
+    );
+  }
+  if (!data) {
+    return (
+      <div className="alone">
+        <Skeleton rows={9} label="Loading the problem" />
       </div>
     );
   }
-  if (!data) return <p className="empty">Loading problem...</p>;
-  return <Workspace slug={slug} first={data.problem} firstTest={data.test} />;
+  return <Workspace key={user?.id || 'guest'} slug={slug} first={data.problem} firstTest={data.test} user={user} />;
 }
 
-function Workspace({ slug, first, firstTest }) {
+function Workspace({ slug, first, firstTest, user }) {
+  const { toast, ask } = useUI();
+  const navigate = useNavigate();
+  const small = useMedia('(max-width: 860px)');
   const [problem, setProblem] = useState(first);
   const [test, setTest] = useState(firstTest);
   const [over, setOver] = useState(false);
@@ -74,7 +89,10 @@ function Workspace({ slug, first, firstTest }) {
   const [prefs, setPrefs] = useState(loadEditorPrefs);
   const [code, setCode] = useState(() => loadCode(draft, language));
   const [side, setSide] = useState('description');
-  const [tab, setTab] = useState('samples');
+  const [view, setView] = useState('problem');
+  const [big, setBig] = useState('');
+  const [tab, setTab] = useState('tests');
+  const [custom, setCustom] = useState(false);
   const [stdin, setStdin] = useState('');
   const [result, setResult] = useState(null);
   const [error, setError] = useState('');
@@ -107,18 +125,25 @@ function Workspace({ slug, first, firstTest }) {
     [draft, language]
   );
 
-  const mayReplace = (next) => !code.trim() || code === next || code === TEMPLATES[language] || window.confirm('Replace the code in the editor?');
-
-  const reset = () => {
-    if (mayReplace(TEMPLATES[language])) changeCode(TEMPLATES[language]);
+  // Nobody should lose code by accident, so it is also kept as an earlier version.
+  const mayReplace = async (next) => {
+    if (!code.trim() || code === next || code === TEMPLATES[language]) return true;
+    const yes = await ask({ title: 'Replace your code?', text: 'What is in the editor now stays in your earlier versions.', action: 'Replace' });
+    if (yes) saveVersion(draft, { language, code, kind: 'run' });
+    return yes;
   };
 
-  const openSubmission = (nextLanguage, nextCode) => {
-    if (!mayReplace(nextCode)) return;
+  const reset = async () => {
+    if (await mayReplace(TEMPLATES[language])) changeCode(TEMPLATES[language]);
+  };
+
+  const useOther = async (nextLanguage, nextCode) => {
+    if (!(await mayReplace(nextCode))) return;
     saveLanguage(nextLanguage);
     saveCode(draft, nextLanguage, nextCode);
     setLanguage(nextLanguage);
     setCode(nextCode);
+    setView('code');
   };
 
   const toggleBookmark = async () => {
@@ -126,19 +151,31 @@ function Workspace({ slug, first, firstTest }) {
     setBookmarked(next);
     try {
       await api.bookmark(slug, next);
-    } catch {
+      toast(next ? 'Saved' : 'Removed from saved');
+    } catch (e) {
       setBookmarked(!next);
+      toast(e.message, 'bad');
     }
   };
 
+  const share = () => {
+    const name = languages.find((l) => l.id === language)?.name || language;
+    navigate(`/discuss/new?problem=${slug}`, { state: { topic: 'solution', title: `${problem.title}: ${name} solution`, body: `Explain your idea here.\n\n\`\`\`${language}\n${code.trimEnd()}\n\`\`\`\n` } });
+  };
+
+  const canRun = Boolean(user) && !busy && Boolean(code.trim());
   const execute = async (kind) => {
-    if (busy || !code.trim()) return;
+    if (!canRun) return;
     setBusy(kind);
     setError('');
     setResult(null);
+    setTab('result');
+    setView('result');
+    if (big === 'code') setBig('');
+    saveVersion(draft, { language, code, kind });
     try {
       const payload = { language, code };
-      if (kind === 'run' && tab === 'custom') payload.stdin = stdin;
+      if (kind === 'run' && custom) payload.stdin = stdin;
       const data = kind === 'run' ? await api.run(slug, payload) : await api.submit(slug, payload);
       setResult(data);
       if (kind === 'submit') {
@@ -162,51 +199,51 @@ function Workspace({ slug, first, firstTest }) {
     execute(event.key === 'Enter' ? 'submit' : 'run');
   };
 
-  const hasEditorial = Boolean(problem.editorial) || problem.editorialLocked;
   const tabs = [
     ['description', 'Description'],
-    ...(hasEditorial ? [['editorial', 'Editorial']] : []),
+    ...(problem.editorial || problem.editorialLocked ? [['editorial', 'Editorial']] : []),
     ['discussion', problem.discussions ? `Discussion (${problem.discussions})` : 'Discussion'],
-    ['submissions', 'Submissions']
+    ['submissions', 'Submissions'],
+    ['notes', 'Notes']
   ];
   const shown = inTest ? 'description' : side;
+  const needsAccount = !user && ['discussion', 'submissions', 'notes'].includes(shown);
 
-  return (
-    <>
-      {test && <MockBar test={test} slug={slug} over={over} onEnd={() => setOver(true)} />}
-      <div className="solve">
-        <section className="glass panel statement">
-          <div className="crumbs">
-            <Link className="back" to={inTest ? '/mock' : '/problems'}>
-              {inTest ? 'Mock test' : 'All problems'}
-            </Link>
-            {!inTest && (
-              <span>
-                {problem.prev && (
-                  <Link className="icon-btn" to={`/problems/${problem.prev}`} aria-label="Previous problem" title="Previous problem">
-                    <Icon name="prev" />
-                  </Link>
-                )}
-                {problem.next && (
-                  <Link className="icon-btn" to={`/problems/${problem.next}`} aria-label="Next problem" title="Next problem">
-                    <Icon name="next" />
-                  </Link>
-                )}
+  const statement = (
+    <section className="work">
+      <div className="whead">
+        {inTest ? (
+          <b className="onetab">Question</b>
+        ) : (
+          <div className="subtabs scroll" role="tablist" aria-label="Problem">
+            {tabs.map(([key, name]) => (
+              <button key={key} type="button" role="tab" aria-selected={shown === key} className={shown === key ? 'on' : undefined} onClick={() => setSide(key)}>
+                {name}
+              </button>
+            ))}
+          </div>
+        )}
+      </div>
+      <div className="wbody">
+        {/* Kept while another tab is open, so opened hints stay open. */}
+        <div className="panelbody" hidden={shown !== 'description'}>
+          <div className="wtitle">
+            <h1>
+              {problem.id}. {problem.title}
+            </h1>
+            {problem.solved && !inTest && (
+              <span className="solvedmark">
+                <Icon name="check" /> Solved
               </span>
             )}
-          </div>
-          <div className="th">
-            <h1>{problem.title}</h1>
-            <button type="button" className={`star${bookmarked ? ' on' : ''}`} aria-pressed={bookmarked} aria-label={bookmarked ? 'Remove from saved' : 'Save problem'} onClick={toggleBookmark}>
-              <Icon name="star" />
-            </button>
+            {user && (
+              <button type="button" className={`star${bookmarked ? ' on' : ''}`} aria-pressed={bookmarked} aria-label={bookmarked ? 'Remove from saved' : 'Save problem'} title={bookmarked ? 'Remove from saved' : 'Save'} onClick={toggleBookmark}>
+                <Icon name="star" />
+              </button>
+            )}
           </div>
           <div className="meta2">
-            <span className={`tag t-${problem.difficulty[0]}`}>{capitalize(problem.difficulty)}</span>
-            {problem.solved && <span className="vd ok">Solved</span>}
-            <span className="cat">{problem.category}</span>
-            <span className="cat">{problem.timeLimitMs} ms</span>
-            {problem.acceptance !== null && <span className="cat">{problem.acceptance}% accepted</span>}
+            <span className={`pill tag t-${problem.difficulty[0]}`}>{capitalize(problem.difficulty)}</span>
             {!inTest &&
               (problem.tags || []).map((t) => (
                 <Link key={t} className="tagchip" to={`/problems?tag=${encodeURIComponent(t)}`}>
@@ -214,68 +251,92 @@ function Workspace({ slug, first, firstTest }) {
                 </Link>
               ))}
           </div>
-          {!inTest && (
-            <div className="subtabs" role="tablist" aria-label="Problem">
-              {tabs.map(([key, name]) => (
-                <button key={key} type="button" role="tab" aria-selected={shown === key} className={shown === key ? 'on' : undefined} onClick={() => setSide(key)}>
-                  {name}
-                </button>
-              ))}
+          <Statement problem={problem} hideHints={inTest} />
+          <dl className="wfacts">
+            <div>
+              <dt>Accepted</dt>
+              <dd>{problem.acceptance === null ? 'No answers yet' : `${problem.acceptance}%`}</dd>
             </div>
-          )}
-          {/* Kept while another tab is open, so opened hints stay open. */}
-          <div className="panelbody" hidden={shown !== 'description'}>
-            <Statement problem={problem} hideHints={inTest} />
-          </div>
-          {shown === 'editorial' && (problem.editorial ? <RichText text={problem.editorial} /> : <p className="note">The editorial unlocks after you solve this problem.</p>)}
-          {shown === 'discussion' && <ProblemDiscussion slug={slug} />}
-          {shown === 'submissions' && <ProblemSubmissions key={submitted} slug={slug} onUse={openSubmission} />}
-        </section>
-
-        <section className="glass panel workspace" onKeyDownCapture={shortcut}>
-          <div className="bar2">
-            <div className="actions">
-              <LanguageSelect languages={languages} value={language} onChange={changeLanguage} />
-              <select className="field select" value={prefs.fontSize} onChange={(e) => changePrefs({ fontSize: Number(e.target.value) })} aria-label="Font size">
-                {[12, 14, 16, 18, 20].map((n) => (
-                  <option key={n} value={n}>
-                    {n}px
-                  </option>
-                ))}
-              </select>
-              <select className="field select" value={prefs.theme} onChange={(e) => changePrefs({ theme: e.target.value })} aria-label="Editor theme">
-                <option value="vs-dark">Dark</option>
-                <option value="vs">Light</option>
-                <option value="hc-black">Contrast</option>
-              </select>
-              <button className="btn2" type="button" onClick={reset} title="Go back to the starting code">
-                Reset
-              </button>
+            <div>
+              <dt>Time limit</dt>
+              <dd>{problem.timeLimitMs / 1000} s</dd>
             </div>
-            <div className="actions">
-              <button className="btn2" type="button" onClick={() => execute('run')} disabled={Boolean(busy) || !code.trim()} title="Ctrl or Cmd + '">
-                {busy === 'run' ? 'Running...' : 'Run'}
-              </button>
-              <button className="btn2 primary" type="button" onClick={() => execute('submit')} disabled={Boolean(busy) || !code.trim()} title="Ctrl or Cmd + Enter">
-                {busy === 'submit' ? 'Submitting...' : 'Submit'}
-              </button>
+            <div>
+              <dt>Area</dt>
+              <dd>{problem.category}</dd>
             </div>
-          </div>
-          <div className="editor">
-            <CodeEditor key={language} language={language} value={code} onChange={changeCode} fontSize={prefs.fontSize} theme={prefs.theme} />
-          </div>
-          <div className="subtabs" role="tablist" aria-label="What to run">
-            <button type="button" role="tab" aria-selected={tab === 'samples'} className={tab === 'samples' ? 'on' : undefined} onClick={() => setTab('samples')}>
-              Run on samples
-            </button>
-            <button type="button" role="tab" aria-selected={tab === 'custom'} className={tab === 'custom' ? 'on' : undefined} onClick={() => setTab('custom')}>
-              Custom input
-            </button>
-          </div>
-          {tab === 'custom' && <textarea className="field mono" rows={3} value={stdin} onChange={(e) => setStdin(e.target.value)} placeholder="Type the input your program should read" aria-label="Custom input" />}
-          <OutputPanel result={result} loading={Boolean(busy)} error={error} idle="Run your code to see the output. Submit checks it against every test case." />
-        </section>
+          </dl>
+        </div>
+        {needsAccount && <GuestBar text="Create a free account to use this." />}
+        {shown === 'editorial' && (problem.editorial ? <RichText text={problem.editorial} /> : <p className="note">The editorial opens after you solve this problem.</p>)}
+        {!needsAccount && shown === 'discussion' && <ProblemDiscussion slug={slug} />}
+        {!needsAccount && shown === 'submissions' && <ProblemSubmissions key={submitted} slug={slug} onUse={useOther} />}
+        {!needsAccount && shown === 'notes' && <NotesTab slug={slug} />}
       </div>
-    </>
+    </section>
+  );
+
+  const grow = (name) => (small ? undefined : () => setBig(big === name ? '' : name));
+  const editor = (
+    <EditorPanel
+      draft={draft}
+      languages={languages}
+      language={language}
+      onLanguage={changeLanguage}
+      code={code}
+      onCode={changeCode}
+      onReset={reset}
+      onUse={useOther}
+      prefs={prefs}
+      onPrefs={changePrefs}
+      big={big === 'code'}
+      onBig={grow('code')}
+    />
+  );
+  const tests = (
+    <Console
+      samples={problem.samples || []}
+      tab={tab}
+      onTab={setTab}
+      custom={custom}
+      onCustom={setCustom}
+      stdin={stdin}
+      onStdin={setStdin}
+      big={big === 'console'}
+      onBig={grow('console')}
+      result={result}
+      busy={busy}
+      error={error}
+      next={inTest ? '' : problem.next}
+      onShare={inTest ? undefined : share}
+    />
+  );
+
+  return (
+    <div className="deckin" onKeyDownCapture={shortcut}>
+      <WorkHeader problem={problem} inTest={inTest} busy={busy} canRun={canRun} onRun={() => execute('run')} onSubmit={() => execute('submit')} guest={!user} />
+      {test && <MockBar test={test} slug={slug} over={over} onEnd={() => setOver(true)} />}
+      {small && (
+        <div className="subtabs views" role="tablist" aria-label="Part of the page">
+          {[
+            ['problem', 'Problem'],
+            ['code', 'Code'],
+            ['result', 'Tests']
+          ].map(([key, name]) => (
+            <button key={key} type="button" role="tab" aria-selected={view === key} className={view === key ? 'on' : undefined} onClick={() => setView(key)}>
+              {name}
+            </button>
+          ))}
+        </div>
+      )}
+      <Split
+        name="page"
+        start={42}
+        label="Size of the problem panel"
+        only={small ? (view === 'problem' ? 'a' : 'b') : big ? 'b' : ''}
+        a={statement}
+        b={<Split name="code" start={62} column label="Size of the editor" only={small ? (view === 'result' ? 'b' : 'a') : { code: 'a', console: 'b' }[big] || ''} a={editor} b={tests} />}
+      />
+    </div>
   );
 }

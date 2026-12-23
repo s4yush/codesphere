@@ -17,11 +17,14 @@ const (
 	trendDays  = 30
 )
 
+// leaderboardCTE needs a number of days as $1. Only problems first solved in that time count, 0 means all of them.
 const leaderboardCTE = `
 WITH solved AS (
-	SELECT DISTINCT s.user_id, s.problem_id
+	SELECT s.user_id, s.problem_id
 	FROM submissions s JOIN problems p ON p.id = s.problem_id AND p.published
 	WHERE s.verdict = 'accepted'
+	GROUP BY s.user_id, s.problem_id
+	HAVING $1 = 0 OR min(s.created_at) >= now() - make_interval(days => $1)
 ),
 scores AS (
 	SELECT u.id, u.username, count(*) AS solved,
@@ -38,9 +41,9 @@ type rankedUser struct {
 	row models.LeaderRow
 }
 
-func (h *Handler) rankings(ctx context.Context, limit int) ([]rankedUser, error) {
+func (h *Handler) rankings(ctx context.Context, days, limit int) ([]rankedUser, error) {
 	rows, err := h.DB.Query(ctx, leaderboardCTE+`
-		SELECT id, rk, username, solved, points FROM ranked ORDER BY rk, username LIMIT $1`, limit)
+		SELECT id, rk, username, solved, points FROM ranked ORDER BY rk, username LIMIT $2`, days, limit)
 	if err != nil {
 		return nil, err
 	}
@@ -57,7 +60,8 @@ func (h *Handler) rankings(ctx context.Context, limit int) ([]rankedUser, error)
 }
 
 func (h *Handler) Leaderboard(w http.ResponseWriter, r *http.Request) {
-	ranked, err := h.rankings(r.Context(), 50)
+	days := map[string]int{"week": 7, "month": 30}[r.URL.Query().Get("period")]
+	ranked, err := h.rankings(r.Context(), days, 100)
 	if err != nil {
 		serverError(w, err)
 		return
@@ -240,30 +244,18 @@ func (h *Handler) Dashboard(w http.ResponseWriter, r *http.Request) {
 
 	d.Progress = buildProgress(rng, solves, today, d.User.JoinedAt)
 
-	distRows, err := h.DB.Query(ctx, `SELECT difficulty, count(*) FROM problems WHERE published GROUP BY difficulty`)
-	if err != nil {
+	if d.Distribution, err = h.publishedByDifficulty(ctx); err != nil {
 		serverError(w, err)
 		return
 	}
-	for distRows.Next() {
-		var diff string
-		var n int
-		if err := distRows.Scan(&diff, &n); err != nil {
-			distRows.Close()
-			serverError(w, err)
-			return
-		}
-		switch diff {
-		case "easy":
-			d.Distribution.Easy = n
-		case "medium":
-			d.Distribution.Medium = n
-		case "hard":
-			d.Distribution.Hard = n
-		}
+	if d.SolvedBy, err = h.solvedByDifficulty(ctx, id.ID); err != nil {
+		serverError(w, err)
+		return
 	}
-	distRows.Close()
-	d.Distribution.Total = d.Distribution.Easy + d.Distribution.Medium + d.Distribution.Hard
+	if d.Calendar, err = h.activity(ctx, id.ID, today); err != nil {
+		serverError(w, err)
+		return
+	}
 
 	skillRows, err := h.DB.Query(ctx,
 		`SELECT c.name, count(p.id), count(a.problem_id)
@@ -310,7 +302,7 @@ func (h *Handler) Dashboard(w http.ResponseWriter, r *http.Request) {
 	}
 	actRows.Close()
 
-	ranked, err := h.rankings(ctx, 100000)
+	ranked, err := h.rankings(ctx, 0, 100000)
 	if err != nil {
 		serverError(w, err)
 		return

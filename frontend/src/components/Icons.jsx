@@ -29,7 +29,29 @@ export const PATHS = {
   prev: 'M15 5l-7 7 7 7',
   next: 'M9 5l7 7-7 7',
   shuffle: 'M3 7h4l9 10h5M3 17h4l3-3M13 10l3-3h5M18 4l3 3-3 3M18 14l3 3-3 3',
-  lock: 'M6 11h12v9H6zM8 11V8a4 4 0 0 1 8 0v3'
+  lock: 'M6 11h12v9H6zM8 11V8a4 4 0 0 1 8 0v3',
+  user: 'M12 11a4 4 0 1 0 0-8 4 4 0 0 0 0 8zM5 21a7 7 0 0 1 14 0',
+  sun: 'M12 16a4 4 0 1 0 0-8 4 4 0 0 0 0 8zM12 2v2M12 20v2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M2 12h2M20 12h2M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4',
+  moon: 'M20 14.5A8.5 8.5 0 0 1 9.5 4a8.5 8.5 0 1 0 10.5 10.5z',
+  alert: 'M12 21a9 9 0 1 0 0-18 9 9 0 0 0 0 18zM12 8v5M12 16v.1',
+  fold: 'M4 5h16v14H4zM9 5v14M16 10l-2 2 2 2',
+  copy: 'M9 9h11v11H9zM5 15H4V4h11v1',
+  expand: 'M9 4H4v5M15 4h5v5M9 20H4v-5M15 20h5v-5',
+  shrink: 'M4 9h5V4M20 9h-5V4M4 15h5v5M20 15h-5v5',
+  note: 'M5 3h10l4 4v14H5zM14 3v5h5M9 13h6M9 17h4',
+  history: 'M4 12a8 8 0 1 0 2.5-5.8M4 4v4h4M12 8v4l3 2',
+  menu: 'M4 6h16M4 12h16M4 18h16',
+  close: 'M6 6l12 12M18 6L6 18',
+  pause: 'M9 6v12M15 6v12',
+  run: 'M8 5l11 7-11 7z',
+  reset: 'M20 12a8 8 0 1 1-2.5-5.8M20 4v4h-4',
+  gear: 'M4 7h9M17 7h3M4 17h3M11 17h9M15 9.5a2.5 2.5 0 1 0 0-5 2.5 2.5 0 0 0 0 5zM9 19.5a2.5 2.5 0 1 0 0-5 2.5 2.5 0 0 0 0 5z',
+  tick: 'M5 12l5 5 9-10',
+  pin: 'M12 21c4-5 7-8 7-11a7 7 0 0 0-14 0c0 3 3 6 7 11zM12 12a2.5 2.5 0 1 0 0-5 2.5 2.5 0 0 0 0 5z',
+  link: 'M10 14a4 4 0 0 0 6 .5l3-3a4 4 0 0 0-6-6l-1 1M14 10a4 4 0 0 0-6-.5l-3 3a4 4 0 0 0 6 6l1-1',
+  book: 'M5 4h12a2 2 0 0 1 2 2v14H7a2 2 0 0 1-2-2zM5 18a2 2 0 0 1 2-2h12M9 8h6',
+  share: 'M12 15V4M8 7l4-4 4 4M5 12v8h14v-8',
+  keys: 'M3 7h18v11H3zM7 11h.1M11 11h.1M15 11h.1M8 15h8'
 };
 
 export function Icon({ name, className = '' }) {

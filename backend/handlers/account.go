@@ -38,8 +38,13 @@ type tokenRequest struct {
 	Token string `json:"token"`
 }
 
+// A missing field keeps its saved value.
 type profileRequest struct {
-	Public bool `json:"public"`
+	Public   *bool   `json:"public"`
+	Bio      *string `json:"bio"`
+	Location *string `json:"location"`
+	Website  *string `json:"website"`
+	Github   *string `json:"github"`
 }
 
 type passwordRequest struct {
@@ -261,11 +266,19 @@ func (h *Handler) UpdateProfile(w http.ResponseWriter, r *http.Request) {
 	if !utils.Decode(w, r, &in) {
 		return
 	}
-	if _, err := h.DB.Exec(r.Context(), `UPDATE users SET profile_public = $2 WHERE id = $1`, id.ID, in.Public); err != nil {
+	if message := profileText(&in); message != "" {
+		utils.Error(w, http.StatusBadRequest, message)
+		return
+	}
+	u, err := scanUser(h.DB.QueryRow(r.Context(),
+		`UPDATE users SET profile_public = COALESCE($2, profile_public), bio = COALESCE($3, bio), location = COALESCE($4, location),
+		        website = COALESCE($5, website), github = COALESCE($6, github)
+		 WHERE id = $1 RETURNING `+userColumns, id.ID, in.Public, in.Bio, in.Location, in.Website, in.Github))
+	if err != nil {
 		serverError(w, err)
 		return
 	}
-	w.WriteHeader(http.StatusNoContent)
+	utils.JSON(w, http.StatusOK, u)
 }
 
 // ChangePassword also ends every other session of the account. Accounts made with Google have

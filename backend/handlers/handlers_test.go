@@ -1,8 +1,11 @@
 package handlers
 
 import (
+	"strings"
 	"testing"
 	"time"
+
+	"codesphere/models"
 )
 
 func TestWeakPassword(t *testing.T) {
@@ -110,5 +113,73 @@ func TestCleanTags(t *testing.T) {
 	got := cleanTags([]string{"Two Pointers", "two-pointers", " ", "Stack"})
 	if len(got) != 2 || got[0] != "two-pointers" || got[1] != "stack" {
 		t.Errorf("cleanTags = %v", got)
+	}
+}
+
+func TestLongestStreak(t *testing.T) {
+	day := func(n int) time.Time { return time.Date(2026, 12, n, 0, 0, 0, 0, time.UTC) }
+	cases := []struct {
+		name string
+		days []time.Time
+		want int
+	}{
+		{"none", nil, 0},
+		{"one", []time.Time{day(3)}, 1},
+		{"the longer run is the first one", []time.Time{day(1), day(2), day(3), day(6), day(7)}, 3},
+		{"over a month end", []time.Time{day(30), day(31), day(32)}, 3},
+	}
+	for _, c := range cases {
+		if got := longestStreak(c.days); got != c.want {
+			t.Errorf("%s: longest = %d, want %d", c.name, got, c.want)
+		}
+	}
+}
+
+func TestCompareSpeed(t *testing.T) {
+	alone := models.Speed{RuntimeMS: 40}
+	compareSpeed(&alone, nil)
+	if alone.FasterThan != nil || len(alone.Bars) != 0 {
+		t.Errorf("nobody to compare with: %+v", alone)
+	}
+	s := models.Speed{RuntimeMS: 50}
+	compareSpeed(&s, []int{10, 50, 90, 1500})
+	if *s.FasterThan != 50 {
+		t.Errorf("faster than %d%%, want 50%%", *s.FasterThan)
+	}
+	people, mine := 0, 0
+	for _, bar := range s.Bars {
+		people += bar.People
+		if bar.Mine {
+			mine++
+		}
+	}
+	if people != 4 || mine != 1 || len(s.Bars) > 12 {
+		t.Errorf("bars: %+v", s.Bars)
+	}
+	same := models.Speed{RuntimeMS: 5}
+	compareSpeed(&same, []int{5, 5})
+	if *same.FasterThan != 0 || len(same.Bars) != 1 {
+		t.Errorf("equal times: %+v", same)
+	}
+}
+
+func TestProfileText(t *testing.T) {
+	text := func(s string) *string { return &s }
+	good := []profileRequest{
+		{}, {Website: text("https://example.org/me"), Github: text("octo-cat"), Bio: text("Hi")}, {Website: text(""), Github: text("")},
+	}
+	for _, in := range good {
+		if message := profileText(&in); message != "" {
+			t.Errorf("%+v: %s", in, message)
+		}
+	}
+	bad := []profileRequest{
+		{Website: text("javascript:alert(1)")}, {Website: text("example.org")}, {Website: text("https://user:pass@example.org")},
+		{Github: text("https://github.com/x")}, {Github: text("-x")}, {Bio: text(strings.Repeat("a", 201))}, {Location: text(strings.Repeat("a", 61))},
+	}
+	for i, in := range bad {
+		if profileText(&in) == "" {
+			t.Errorf("case %d must be refused", i)
+		}
 	}
 }

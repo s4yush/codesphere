@@ -1,3 +1,5 @@
+import { read, write } from './storage';
+
 export const TEMPLATES = {
   c: `#include <stdio.h>
 
@@ -58,14 +60,9 @@ main()
 
 export const MONACO_LANGUAGE = { c: 'c', cpp: 'cpp', java: 'java', python: 'python', javascript: 'javascript', go: 'go', rust: 'rust' };
 
-export const loadEditorPrefs = () => {
-  try {
-    return { fontSize: 14, theme: 'vs-dark', ...JSON.parse(localStorage.getItem('cs_editor') || '{}') };
-  } catch {
-    return { fontSize: 14, theme: 'vs-dark' };
-  }
-};
-export const saveEditorPrefs = (prefs) => localStorage.setItem('cs_editor', JSON.stringify(prefs));
+export const DEFAULT_PREFS = { fontSize: 14, tabSize: 4, wrap: false, minimap: false, suggest: true };
+export const loadEditorPrefs = () => ({ ...DEFAULT_PREFS, ...read('cs_editor', {}) });
+export const saveEditorPrefs = (prefs) => write('cs_editor', prefs);
 
 const codeKey = (slug, language) => `cs_code:${slug}:${language}`;
 

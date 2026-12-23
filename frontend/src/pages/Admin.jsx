@@ -1,6 +1,7 @@
 import { useMeta } from '../hooks/useMeta';
 import { useCallback, useEffect, useState } from 'react';
 import { api } from '../api/client';
+import { useUI } from '../context/UIContext';
 import CategoryManager from '../components/admin/CategoryManager';
 import ProblemForm from '../components/admin/ProblemForm';
 import ProblemTable from '../components/admin/ProblemTable';
@@ -8,10 +9,12 @@ import ImportPanel from '../components/admin/ImportPanel';
 import StatsPanel from '../components/admin/StatsPanel';
 import TrafficPanel from '../components/admin/TrafficPanel';
 import UsersPanel from '../components/admin/UsersPanel';
+import Skeleton from '../components/Skeleton';
 import VerifyPanel from '../components/admin/VerifyPanel';
 
 export default function Admin() {
   useMeta('Admin');
+  const { ask, toast } = useUI();
   const [tab, setTab] = useState('questions');
   const [categories, setCategories] = useState([]);
   const [languages, setLanguages] = useState([]);
@@ -47,10 +50,11 @@ export default function Admin() {
   };
 
   const remove = async (problem) => {
-    if (!window.confirm(`Delete "${problem.title}"? Its test cases and submissions will be removed.`)) return;
+    if (!(await ask({ title: `Delete ${problem.title}?`, text: 'Its test cases and all submissions to it are deleted too.', action: 'Delete', danger: true }))) return;
     setError('');
     try {
       await api.admin.deleteProblem(problem.id);
+      toast('Question deleted');
       loadProblems();
       loadCategories();
     } catch (e) {
@@ -98,7 +102,7 @@ export default function Admin() {
           </button>
         </div>
         {error && <p className="err">{error}</p>}
-        {tab === 'questions' && (problems ? <ProblemTable problems={problems} onEdit={startEdit} onDelete={remove} /> : <p className="empty">Loading...</p>)}
+        {tab === 'questions' && (problems ? <ProblemTable problems={problems} onEdit={startEdit} onDelete={remove} /> : <Skeleton rows={6} tall label="Loading questions" />)}
       </div>
 
       {tab === 'users' && <UsersPanel />}

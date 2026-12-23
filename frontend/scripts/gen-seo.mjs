@@ -1,7 +1,7 @@
 import { mkdirSync, writeFileSync } from 'node:fs';
 
 const site = (process.env.VITE_SITE_URL || 'http://localhost:3000').replace(/\/$/, '');
-const pages = ['/', '/login', '/register', '/privacy', '/terms'];
+const pages = ['/', '/problems', '/leaderboard', '/login', '/register', '/privacy', '/terms'];
 const today = new Date().toISOString().slice(0, 10);
 
 const sitemap = `<?xml version="1.0" encoding="UTF-8"?>
@@ -14,9 +14,7 @@ const robots = `User-agent: *
 Allow: /
 Disallow: /api/
 Disallow: /dashboard
-Disallow: /problems
-Disallow: /leaderboard
-Disallow: /analytics
+Disallow: /submissions
 Disallow: /discuss
 Disallow: /roadmap
 Disallow: /mock

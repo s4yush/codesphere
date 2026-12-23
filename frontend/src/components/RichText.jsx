@@ -1,4 +1,5 @@
 import { Fragment } from 'react';
+import CodeBlock from './CodeBlock';
 
 const INLINE = /(`[^`\n]+`|\*\*[^\s*](?:[^*\n]*[^\s*])?\*\*|https?:\/\/[^\s<>"'`]+)/g;
 
@@ -25,15 +26,17 @@ export default function RichText({ text }) {
   const blocks = [];
   let lines = [];
   let code = false;
+  let language = '';
   const close = () => {
     const content = code ? lines.join('\n') : lines.join('\n').replace(/^\n+|\s+$/g, '');
-    if (content) blocks.push({ code, content });
+    if (content) blocks.push({ code, content, language });
     lines = [];
   };
   text.split('\n').forEach((line) => {
     if (line.trimStart().startsWith('```')) {
       close();
       code = !code;
+      language = line.trim().slice(3).toLowerCase();
     } else {
       lines.push(line);
     }
@@ -42,7 +45,7 @@ export default function RichText({ text }) {
 
   return (
     <div className="rich">
-      {blocks.map((block, i) => (block.code ? <pre key={i}>{block.content}</pre> : <p key={i}>{inline(block.content)}</p>))}
+      {blocks.map((block, i) => (block.code ? <CodeBlock key={i} code={block.content} language={block.language} /> : <p key={i}>{inline(block.content)}</p>))}
     </div>
   );
 }

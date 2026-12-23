@@ -2,6 +2,7 @@ import { useCallback, useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { api } from '../../api/client';
 import ThreadList from '../discuss/ThreadList';
+import Skeleton from '../Skeleton';
 
 export default function ProblemDiscussion({ slug }) {
   const [data, setData] = useState(null);
@@ -30,7 +31,7 @@ export default function ProblemDiscussion({ slug }) {
           {error}
         </p>
       )}
-      {!data && !error && <p className="empty">Loading discussions...</p>}
+      {!data && !error && <Skeleton rows={3} tall label="Loading discussions" />}
       {data && data.threads.length === 0 && <p className="empty">Nobody has discussed this problem yet. Ask a question or share your solution.</p>}
       {data && data.threads.length > 0 && <ThreadList threads={data.threads} showProblem={false} />}
       {data && data.total > data.threads.length && <p className="note">Showing the {data.threads.length} discussions with the most votes.</p>}

@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react';
 import { api } from '../../api/client';
+import Skeleton from '../Skeleton';
 
 export default function TrafficPanel() {
   const [data, setData] = useState(null);
@@ -16,7 +17,7 @@ export default function TrafficPanel() {
       <h2>Traffic, last 30 days</h2>
       <p className="note">Page views from visitors who accepted analytics. No cookies, IP addresses or user identifiers are stored.</p>
       {error && <p className="err">{error}</p>}
-      {!data && !error && <p className="empty">Loading...</p>}
+      {!data && !error && <Skeleton rows={5} tall />}
       {data && total === 0 && <p className="empty">No page views recorded yet.</p>}
       {data && total > 0 && (
         <div className="grid2">

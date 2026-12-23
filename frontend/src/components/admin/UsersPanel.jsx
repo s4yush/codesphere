@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useState } from 'react';
 import { api } from '../../api/client';
+import Skeleton from '../Skeleton';
 import { useAuth } from '../../context/AuthContext';
 import { monthYear } from '../../utils/format';
 
@@ -33,7 +34,7 @@ export default function UsersPanel() {
       <h2>Users</h2>
       <input className="field" placeholder="Search by username or email" value={q} onChange={(e) => setQ(e.target.value)} aria-label="Search users" />
       {error && <p className="err">{error}</p>}
-      {!users && !error && <p className="empty">Loading...</p>}
+      {!users && !error && <Skeleton rows={5} tall />}
       {users && users.length === 0 && <p className="empty">No users found.</p>}
       {users && users.length > 0 && (
         <div className="tablewrap">

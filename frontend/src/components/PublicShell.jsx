@@ -1,32 +1,31 @@
 import { Link } from 'react-router-dom';
-import { setConsent } from '../utils/consent';
-import SvgDefs from './SvgDefs';
+import Footer from './Footer';
 import { Logo } from './Graphics';
+import SvgDefs from './SvgDefs';
+import ThemeButton from './ThemeButton';
+import UserMenu from './UserMenu';
 
 export default function PublicShell({ children, wide = false }) {
   return (
     <div className="pub">
       <SvgDefs />
       <header className="pubhead">
-        <Link className="brand" to="/" aria-label="CodeSphere home">
-          <Logo />
-          <div className="bt">
-            <b>CodeSphere</b>
-            <small>Practice &bull; Learn &bull; Grow</small>
-          </div>
-        </Link>
+        <div>
+          <Link className="brand" to="/" aria-label="CodeSphere home">
+            <Logo />
+            CodeSphere
+          </Link>
+          <nav aria-label="Main">
+            <Link to="/problems">Problems</Link>
+            <Link to="/leaderboard">Leaderboard</Link>
+          </nav>
+          <span className="grow" />
+          <ThemeButton />
+          <UserMenu />
+        </div>
       </header>
       <div className={wide ? 'pubbody wide' : 'pubbody'}>{children}</div>
-      <footer className="wm">
-        CodeSphere 2026
-        <span className="pl">
-          <Link to="/privacy">Privacy Policy</Link>
-          <Link to="/terms">Terms and Conditions</Link>
-          <button type="button" onClick={() => setConsent(null)}>
-            Cookie settings
-          </button>
-        </span>
-      </footer>
+      <Footer />
     </div>
   );
 }

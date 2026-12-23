@@ -4,6 +4,7 @@ import { api } from '../api/client';
 import MockProblems from '../components/mock/MockProblems';
 import RunningTest from '../components/mock/RunningTest';
 import Progress from '../components/Progress';
+import Skeleton from '../components/Skeleton';
 import { useMeta } from '../hooks/useMeta';
 import { capitalize, clock } from '../utils/format';
 
@@ -37,7 +38,7 @@ export default function MockTest() {
           </button>
         </div>
       )}
-      {!test && !error && <p className="empty">Loading...</p>}
+      {!test && !error && <Skeleton rows={5} tall label="Loading" />}
       {test && (
         <>
           <Progress done={test.solved} total={test.total} label="Solved questions" />

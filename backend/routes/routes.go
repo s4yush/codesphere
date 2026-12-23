@@ -35,6 +35,7 @@ func New(h *handlers.Handler, cfg *config.Config) http.Handler {
 	editLimit := byUser(60, 10*time.Minute)
 	voteLimit := byUser(60, time.Minute)
 	mockLimit := byUser(20, time.Hour)
+	noteLimit := byUser(60, time.Minute)
 	adminLimit := byUser(300, time.Minute)
 
 	user := func(f http.HandlerFunc) http.Handler { return auth(f) }
@@ -61,7 +62,11 @@ func New(h *handlers.Handler, cfg *config.Config) http.Handler {
 	mux.HandleFunc("GET /api/users/{username}", h.PublicProfile)
 	mux.Handle("PUT /api/problems/{slug}/bookmark", user(h.AddBookmark))
 	mux.Handle("DELETE /api/problems/{slug}/bookmark", user(h.RemoveBookmark))
-	mux.Handle("PUT /api/auth/profile", user(h.UpdateProfile))
+	mux.Handle("GET /api/problems/{slug}/note", user(h.GetNote))
+	mux.Handle("PUT /api/problems/{slug}/note", auth(noteLimit(http.HandlerFunc(h.SaveNote))))
+	mux.Handle("GET /api/streak", user(h.Streak))
+	mux.Handle("GET /api/submissions/{id}/speed", user(h.SubmissionSpeed))
+	mux.Handle("PUT /api/auth/profile", auth(editLimit(http.HandlerFunc(h.UpdateProfile))))
 	mux.Handle("POST /api/auth/forgot-password", forgotLimit(http.HandlerFunc(h.ForgotPassword)))
 	mux.Handle("POST /api/auth/reset-password", forgotLimit(http.HandlerFunc(h.ResetPassword)))
 	mux.Handle("POST /api/auth/verify-email", forgotLimit(http.HandlerFunc(h.VerifyEmail)))

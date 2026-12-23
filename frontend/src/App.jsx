@@ -1,11 +1,11 @@
-import { Route, Routes } from 'react-router-dom';
-import { lazy } from 'react';
+import { Navigate, Route, Routes } from 'react-router-dom';
+import { Suspense, lazy } from 'react';
 import CookieBanner from './components/CookieBanner';
+import ErrorBoundary from './components/ErrorBoundary';
 import Layout from './components/Layout';
-import ProtectedRoute from './components/ProtectedRoute';
+import Loader from './components/Loader';
+import ProtectedRoute, { OpenRoute } from './components/ProtectedRoute';
 import Tracker from './components/Tracker';
-import Analytics from './pages/Analytics';
-import ComingSoon from './pages/ComingSoon';
 import Discuss from './pages/Discuss';
 import ForgotPassword from './pages/ForgotPassword';
 import Home from './pages/Home';
@@ -22,6 +22,7 @@ import Profile from './pages/Profile';
 import PublicProfile from './pages/PublicProfile';
 import ResetPassword from './pages/ResetPassword';
 import Roadmap from './pages/Roadmap';
+import Submissions from './pages/Submissions';
 import Thread from './pages/Thread';
 import VerifyEmail from './pages/VerifyEmail';
 import Register from './pages/Register';
@@ -52,35 +53,38 @@ export default function App() {
         <Route path="/u/:username" element={<PublicProfile />} />
         <Route path="/privacy" element={<LegalPage kind="privacy" />} />
         <Route path="/terms" element={<LegalPage kind="terms" />} />
-        <Route
-          element={
-            <ProtectedRoute>
-              <Layout />
-            </ProtectedRoute>
-          }
-        >
-          <Route path="dashboard" element={<Home />} />
-          <Route path="problems" element={<ProblemList />} />
-          <Route path="problems/:slug" element={<ProblemDetail />} />
-          <Route path="leaderboard" element={<Leaderboard />} />
-          <Route path="analytics" element={<Analytics />} />
-          <Route path="settings" element={<Profile />} />
-          <Route path="discuss" element={<Discuss />} />
-          <Route path="discuss/new" element={<NewThread />} />
-          <Route path="discuss/:id" element={<Thread />} />
-          <Route path="roadmap" element={<Roadmap />} />
-          <Route path="mock" element={<MockTests />} />
-          <Route path="mock/:id" element={<MockTest />} />
-          <Route path="contests" element={<ComingSoon />} />
-          <Route path="premium" element={<ComingSoon />} />
+        <Route element={<OpenRoute />}>
           <Route
-            path="admin"
+            path="/problems/:slug"
             element={
-              <ProtectedRoute admin>
-                <Admin />
-              </ProtectedRoute>
+              <ErrorBoundary>
+                <Suspense fallback={<Loader />}>
+                  <ProblemDetail />
+                </Suspense>
+              </ErrorBoundary>
             }
           />
+        </Route>
+        <Route element={<Layout />}>
+          <Route element={<OpenRoute />}>
+            <Route path="problems" element={<ProblemList />} />
+            <Route path="leaderboard" element={<Leaderboard />} />
+          </Route>
+          <Route element={<ProtectedRoute />}>
+            <Route path="dashboard" element={<Home />} />
+            <Route path="submissions" element={<Submissions />} />
+            <Route path="analytics" element={<Navigate to="/submissions" replace />} />
+            <Route path="settings" element={<Profile />} />
+            <Route path="discuss" element={<Discuss />} />
+            <Route path="discuss/new" element={<NewThread />} />
+            <Route path="discuss/:id" element={<Thread />} />
+            <Route path="roadmap" element={<Roadmap />} />
+            <Route path="mock" element={<MockTests />} />
+            <Route path="mock/:id" element={<MockTest />} />
+          </Route>
+          <Route element={<ProtectedRoute admin />}>
+            <Route path="admin" element={<Admin />} />
+          </Route>
         </Route>
         <Route path="*" element={<NotFound />} />
       </Routes>

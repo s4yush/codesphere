@@ -81,12 +81,12 @@ func weakPassword(password, username, email string) string {
 }
 
 const userColumns = `id, username, email, role, created_at, email_verified_at IS NOT NULL, profile_public,
-	is_blocked, password_hash, google_id IS NOT NULL, session_version`
+	is_blocked, password_hash, google_id IS NOT NULL, session_version, bio, location, website, github`
 
 func scanUser(row pgx.Row) (models.User, error) {
 	var u models.User
 	err := row.Scan(&u.ID, &u.Username, &u.Email, &u.Role, &u.CreatedAt, &u.EmailVerified, &u.ProfilePublic,
-		&u.Blocked, &u.PasswordHash, &u.GoogleConnected, &u.SessionVersion)
+		&u.Blocked, &u.PasswordHash, &u.GoogleConnected, &u.SessionVersion, &u.Bio, &u.Location, &u.Website, &u.Github)
 	u.HasPassword = u.PasswordHash != ""
 	return u, err
 }

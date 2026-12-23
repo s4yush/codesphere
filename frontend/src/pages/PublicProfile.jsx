@@ -1,91 +1,194 @@
-import { useEffect, useState } from 'react';
+import { useState } from 'react';
 import { Link, useParams } from 'react-router-dom';
 import { api } from '../api/client';
+import Avatar from '../components/Avatar';
+import ErrorNote from '../components/ErrorNote';
+import Heatmap from '../components/Heatmap';
+import { Icon } from '../components/Icons';
 import PublicShell from '../components/PublicShell';
+import Skeleton from '../components/Skeleton';
+import SolvedRing from '../components/SolvedRing';
+import { useAuth } from '../context/AuthContext';
+import { useUI } from '../context/UIContext';
+import { useLoad } from '../hooks/useLoad';
 import { useMeta } from '../hooks/useMeta';
-import { capitalize, monthYear } from '../utils/format';
+import { capitalize, languageName, monthYear, timeAgo } from '../utils/format';
+
+const FEW = 8;
+
+function Counts({ title, items, empty }) {
+  const [all, setAll] = useState(false);
+  return (
+    <section>
+      <h2>{title}</h2>
+      {items.length === 0 ? (
+        <p className="empty">{empty}</p>
+      ) : (
+        <ul className="counts">
+          {items.slice(0, all ? undefined : FEW).map((item) => (
+            <li key={item.name}>
+              <span className="tagchip">{item.name}</span>
+              <span className="note small">
+                {item.count} {item.count === 1 ? 'problem' : 'problems'}
+              </span>
+            </li>
+          ))}
+        </ul>
+      )}
+      {items.length > FEW && !all && (
+        <button type="button" className="linkbtn" onClick={() => setAll(true)}>
+          Show all {items.length}
+        </button>
+      )}
+    </section>
+  );
+}
+
+function Person({ profile, mine }) {
+  const { toast } = useUI();
+  const share = () =>
+    navigator.clipboard
+      .writeText(`${window.location.origin}/u/${profile.username}`)
+      .then(() => toast('Link copied'))
+      .catch(() => toast('Your browser did not allow copying.', 'bad'));
+  return (
+    <section className="glass panel who2">
+      <Avatar name={profile.username} size="lg" />
+      <div>
+        <h1>{profile.username}</h1>
+        <p className="note">{profile.rank ? `Rank ${profile.rank}` : 'Not ranked yet'}</p>
+      </div>
+      {profile.bio && <p className="bio">{profile.bio}</p>}
+      <div className="actions">
+        {mine && (
+          <Link className="btn2 slim" to="/settings">
+            Edit profile
+          </Link>
+        )}
+        <button type="button" className="btn2 slim" onClick={share}>
+          <Icon name="share" /> Copy link
+        </button>
+      </div>
+      <ul className="about">
+        {profile.location && (
+          <li>
+            <Icon name="pin" /> {profile.location}
+          </li>
+        )}
+        {profile.website && (
+          <li>
+            <Icon name="link" />
+            <a href={profile.website} target="_blank" rel="nofollow ugc noopener noreferrer">
+              {profile.website.replace(/^https?:\/\/(www\.)?/, '').replace(/\/$/, '')}
+            </a>
+          </li>
+        )}
+        {profile.github && (
+          <li>
+            <Icon name="code" />
+            <a href={`https://github.com/${profile.github}`} target="_blank" rel="nofollow ugc noopener noreferrer">
+              github.com/{profile.github}
+            </a>
+          </li>
+        )}
+        <li>
+          <Icon name="cal" /> Joined {monthYear(profile.joinedAt)}
+        </li>
+      </ul>
+    </section>
+  );
+}
 
 export default function PublicProfile() {
   const { username } = useParams();
-  const [profile, setProfile] = useState(null);
-  const [error, setError] = useState('');
+  const { user } = useAuth();
+  const { data: profile, error, retry } = useLoad(() => api.profile(username), [username]);
   useMeta(profile ? `${profile.username} on CodeSphere` : 'Profile', 'Solved problems and badges on CodeSphere.', { noindex: true });
-
-  useEffect(() => {
-    setProfile(null);
-    setError('');
-    api.profile(username).then(setProfile).catch((e) => setError(e.status === 404 ? 'This profile does not exist or is private.' : e.message));
-  }, [username]);
+  const mine = user && user.username.toLowerCase() === username.toLowerCase();
 
   return (
     <PublicShell wide>
-      <section className="glass panel">
-        {error && (
-          <>
-            <h1>Profile not found</h1>
-            <p className="note">{error}</p>
-          </>
-        )}
-        {!profile && !error && <p className="empty">Loading...</p>}
-        {profile && (
-          <>
-            <h1>{profile.username}</h1>
-            <p className="note">Joined {monthYear(profile.joinedAt)}</p>
-            <dl className="facts four">
+      {!profile && !error && <Skeleton rows={7} tall label="Loading the profile" />}
+      {error && !profile && (
+        <section className="glass panel">
+          <h1>{error === 'profile not found' ? 'Profile not found' : 'The profile could not be loaded'}</h1>
+          {error !== 'profile not found' ? (
+            <ErrorNote message={error} onRetry={retry} />
+          ) : mine ? (
+            <>
+              <p className="note">Your profile is private. Turn on the public profile in Settings to see and share it.</p>
               <div>
-                <dt>Solved</dt>
-                <dd>{profile.solved}</dd>
+                <Link className="btn2 primary" to="/settings">
+                  Open settings
+                </Link>
               </div>
-              <div>
-                <dt>Points</dt>
-                <dd>{profile.points.toLocaleString()}</dd>
-              </div>
-              <div>
-                <dt>Rank</dt>
-                <dd>{profile.rank ? `#${profile.rank}` : 'Unranked'}</dd>
-              </div>
-              <div>
-                <dt>Streak</dt>
-                <dd>
-                  {profile.streak} {profile.streak === 1 ? 'day' : 'days'}
-                </dd>
-              </div>
-            </dl>
-            <div className="split3">
-              {['easy', 'medium', 'hard'].map((key) => (
-                <span key={key} className={`tag t-${key[0]}`}>
-                  {capitalize(key)}: {profile.byDifficulty[key]}
-                </span>
-              ))}
+            </>
+          ) : (
+            <p className="note">This profile does not exist or is private.</p>
+          )}
+        </section>
+      )}
+      {profile && (
+        <div className="profile">
+          <aside className="stack">
+            <Person profile={profile} mine={mine} />
+            <section className="glass panel who2 known">
+              <Counts title="Languages" items={profile.languages.map((l) => ({ ...l, name: languageName(l.name) }))} empty="Nothing solved yet." />
+              <Counts title="Topics" items={profile.topics} empty="Nothing solved yet." />
+            </section>
+          </aside>
+          <div className="stack">
+            <div className="cols2 even">
+              <section className="glass">
+                <div className="ch">
+                  <h2>Solved problems</h2>
+                  <span className="right">{profile.points.toLocaleString()} points</span>
+                </div>
+                <SolvedRing solved={{ ...profile.byDifficulty, total: profile.solved }} available={profile.available} />
+              </section>
+              <section className="glass">
+                <div className="ch">
+                  <h2>Badges</h2>
+                </div>
+                {profile.badges.length === 0 ? (
+                  <p className="empty pad">The first solved problem gives the first badge.</p>
+                ) : (
+                  <ul className="badges">
+                    {profile.badges.map((b) => (
+                      <li key={b.key}>
+                        <Icon name="contests" />
+                        <span>
+                          <b>{b.name}</b>
+                          <small>{b.description}</small>
+                        </span>
+                      </li>
+                    ))}
+                  </ul>
+                )}
+              </section>
             </div>
-            <h2>Badges</h2>
-            {profile.badges.length === 0 ? (
-              <p className="empty">No badges yet.</p>
-            ) : (
-              <ul className="badges">
-                {profile.badges.map((b) => (
-                  <li key={b.key} title={b.description}>
-                    {b.name}
-                  </li>
-                ))}
-              </ul>
-            )}
-            <h2>Recently solved</h2>
-            {profile.recent.length === 0 ? (
-              <p className="empty">Nothing solved yet.</p>
-            ) : (
-              <ul className="plist simple">
-                {profile.recent.map((r) => (
-                  <li key={r.slug}>
-                    <Link to={`/problems/${r.slug}`}>{r.title}</Link>
-                    <span className={`tag t-${r.difficulty[0]}`}>{capitalize(r.difficulty)}</span>
-                  </li>
-                ))}
-              </ul>
-            )}
-          </>
-        )}
-      </section>
+            <Heatmap calendar={profile.calendar} streak={profile.streak} />
+            <section className="glass">
+              <div className="ch">
+                <h2>Recently solved</h2>
+              </div>
+              {profile.recent.length === 0 ? (
+                <p className="empty pad">Nothing solved yet.</p>
+              ) : (
+                <ul className="lines">
+                  {profile.recent.map((r) => (
+                    <li key={r.slug}>
+                      <Link to={`/problems/${r.slug}`}>{r.title}</Link>
+                      <span className={`tag t-${r.difficulty[0]}`}>{capitalize(r.difficulty)}</span>
+                      <time dateTime={r.at}>{timeAgo(r.at)}</time>
+                    </li>
+                  ))}
+                </ul>
+              )}
+            </section>
+          </div>
+        </div>
+      )}
     </PublicShell>
   );
 }

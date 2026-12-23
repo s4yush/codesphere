@@ -612,3 +612,94 @@ func TestMockTest(t *testing.T) {
 	s.expect("time used", overview["history"].([]any)[0].(map[string]any)["secondsUsed"], 3600)
 	ann.call(201, "POST", "/mock-tests", data{"level": "easy", "count": 1, "minutes": 30})
 }
+
+func TestNotes(t *testing.T) {
+	s := newSite(t, nil)
+	ann, bob := s.register("ann"), s.register("bob")
+	path := "/problems/sum-of-two-numbers/note"
+	s.expect("no note yet", ann.call(200, "GET", path, nil)["body"], "")
+	ann.call(200, "PUT", path, data{"body": "use int64"})
+	ann.call(200, "PUT", path, data{"body": "use int64, always"})
+	s.expect("saved", ann.call(200, "GET", path, nil)["body"], "use int64, always")
+	s.expect("notes are private", bob.call(200, "GET", path, nil)["body"], "")
+	ann.call(400, "PUT", path, data{"body": strings.Repeat("a", 10001)})
+	ann.call(404, "PUT", "/problems/no-such-problem/note", data{"body": "x"})
+	s.browser().call(401, "GET", path, nil)
+	ann.call(200, "PUT", path, data{"body": "  "})
+	s.expect("an empty note is removed", ann.call(200, "GET", path, nil)["updatedAt"], nil)
+}
+
+func TestProfileDetails(t *testing.T) {
+	s := newSite(t, nil)
+	ann := s.register("ann")
+	me := ann.call(200, "PUT", "/auth/profile", data{"public": true, "bio": "I like graphs", "website": "https://example.org", "github": "octocat"})
+	s.expect("bio", me["bio"], "I like graphs")
+	me = ann.call(200, "PUT", "/auth/profile", data{"location": "Pune"})
+	s.expect("a missing field keeps its value", fmt.Sprintf("%v/%v/%v", me["bio"], me["profilePublic"], me["location"]), "I like graphs/true/Pune")
+	ann.call(400, "PUT", "/auth/profile", data{"website": "javascript:alert(1)"})
+
+	s.solve("ann", "sum-of-two-numbers", "accepted", time.Now().Add(-24*time.Hour))
+	streak := ann.call(200, "GET", "/streak", nil)
+	s.expect("streak before today's answer", fmt.Sprintf("%v/%v", streak["days"], streak["today"]), "1/false")
+	s.solve("ann", "sum-of-two-numbers", "accepted", time.Now())
+	s.solve("ann", "valid-parentheses", "wrong_answer", time.Now())
+	streak = ann.call(200, "GET", "/streak", nil)
+	s.expect("streak", fmt.Sprintf("%v/%v", streak["days"], streak["today"]), "2/true")
+	page := s.browser().call(200, "GET", "/users/ann", nil)
+	s.expect("solved", page["solved"], 1)
+	s.expect("easy", page["byDifficulty"].(map[string]any)["easy"], 1)
+	s.expect("available", page["available"].(map[string]any)["total"], 4)
+	s.expect("active days", page["calendar"].(map[string]any)["active"], 2)
+	s.expect("longest streak", page["calendar"].(map[string]any)["longest"], 2)
+	s.expect("topics", each(page["topics"], "name"), "[math]")
+	s.expect("languages", len(page["languages"].([]any)), 1)
+	s.exec(`UPDATE users SET is_blocked = TRUE WHERE username = 'ann'`)
+	s.browser().call(404, "GET", "/users/ann", nil)
+}
+
+func TestLeaderboardPeriods(t *testing.T) {
+	s := newSite(t, nil)
+	s.register("ann")
+	s.register("bob")
+	s.solve("ann", "sum-of-two-numbers", "accepted", time.Now().Add(-10*24*time.Hour))
+	s.solve("ann", "sum-of-two-numbers", "accepted", time.Now())
+	s.solve("bob", "valid-parentheses", "accepted", time.Now())
+	names := func(path string) string {
+		out := []string{}
+		for _, row := range s.browser().list(path) {
+			out = append(out, fmt.Sprint(row["username"], row["points"]))
+		}
+		return fmt.Sprint(out)
+	}
+	s.expect("all time", names("/leaderboard"), "[bob20 ann10]")
+	s.expect("month", names("/leaderboard?period=month"), "[bob20 ann10]")
+	s.expect("solving it again does not count", names("/leaderboard?period=week"), "[bob20]")
+}
+
+func TestSubmissionSpeed(t *testing.T) {
+	s := newSite(t, nil)
+	ann, bob := s.register("ann"), s.register("bob")
+	s.register("cat")
+	add := func(name string, ms int, verdict string) string {
+		var id int64
+		err := s.db.QueryRow(context.Background(),
+			`INSERT INTO submissions (user_id, problem_id, language, code, verdict, runtime_ms)
+			 SELECT u.id, p.id, 'python', 'x', $2, $3 FROM users u, problems p
+			 WHERE u.username = $1 AND p.slug = 'sum-of-two-numbers' RETURNING id`, name, verdict, ms).Scan(&id)
+		if err != nil {
+			t.Fatal(err)
+		}
+		return fmt.Sprintf("/submissions/%d/speed", id)
+	}
+	mine := add("ann", 50, "accepted")
+	s.expect("nobody else", ann.call(200, "GET", mine, nil)["fasterThan"], nil)
+	add("bob", 90, "accepted")
+	add("bob", 80, "accepted")
+	add("cat", 20, "accepted")
+	add("cat", 1, "wrong_answer")
+	speed := ann.call(200, "GET", mine, nil)
+	s.expect("people", speed["people"], 2)
+	s.expect("faster than", speed["fasterThan"], 50)
+	bob.call(404, "GET", mine, nil)
+	ann.call(404, "GET", add("ann", 5, "wrong_answer"), nil)
+}

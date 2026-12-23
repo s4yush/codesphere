@@ -2,9 +2,7 @@ User-agent: *
 Allow: /
 Disallow: /api/
 Disallow: /dashboard
-Disallow: /problems
-Disallow: /leaderboard
-Disallow: /analytics
+Disallow: /submissions
 Disallow: /discuss
 Disallow: /roadmap
 Disallow: /mock

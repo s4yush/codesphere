@@ -8,6 +8,8 @@ import ThreadForm from '../components/discuss/ThreadForm';
 import VoteButton from '../components/discuss/VoteButton';
 import { TOPICS } from '../components/discuss/topics';
 import RichText from '../components/RichText';
+import Skeleton from '../components/Skeleton';
+import { useUI } from '../context/UIContext';
 import { useAuth } from '../context/AuthContext';
 import { useMeta } from '../hooks/useMeta';
 import { timeAgo } from '../utils/format';
@@ -19,6 +21,7 @@ export default function Thread() {
 
 function Conversation({ id }) {
   const { user } = useAuth();
+  const { ask, toast } = useUI();
   const navigate = useNavigate();
   const admin = user.role === 'admin';
   const [thread, setThread] = useState(null);
@@ -41,9 +44,10 @@ function Conversation({ id }) {
   };
 
   const remove = async () => {
-    if (!window.confirm('Delete this discussion with all its comments?')) return;
+    if (!(await ask({ title: 'Delete this discussion?', text: 'All its comments are deleted too.', action: 'Delete', danger: true }))) return;
     try {
       await api.deleteThread(id);
+      toast('Discussion deleted');
       navigate('/discuss', { replace: true });
     } catch (e) {
       setError(e.message);
@@ -68,7 +72,7 @@ function Conversation({ id }) {
             </div>
           </>
         ) : (
-          <p className="empty">Loading discussion...</p>
+          <Skeleton rows={6} label="Loading the discussion" />
         )}
       </section>
     );

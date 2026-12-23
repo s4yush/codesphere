@@ -34,6 +34,10 @@ export const VERDICTS = {
   memory_limit: 'Memory Limit Exceeded'
 };
 
+const LANGUAGES = { c: 'C', cpp: 'C++', java: 'Java', python: 'Python', javascript: 'JavaScript', go: 'Go', rust: 'Rust' };
+
+export const languageName = (id) => LANGUAGES[id] || id;
+
 export function niceScale(max) {
   if (max <= 4) return { top: 4, step: 1 };
   const raw = max / 4;

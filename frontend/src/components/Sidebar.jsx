@@ -1,79 +1,55 @@
-import { useEffect, useRef } from 'react';
-import { Link, NavLink, useLocation } from 'react-router-dom';
+import { Link, NavLink } from 'react-router-dom';
 import { useAuth } from '../context/AuthContext';
+import { Logo } from './Graphics';
 import { Icon } from './Icons';
-import { Gem, Logo } from './Graphics';
+import { ADMIN, DOCK, SETTINGS, SIDE } from './nav';
 
-const NAV = [
-  ['home', 'Home', '/dashboard'],
-  ['problems', 'Problems', '/problems'],
-  ['contests', 'Contests', '/contests'],
-  ['analytics', 'Analytics', '/analytics'],
-  ['leaderboard', 'Leaderboard', '/leaderboard'],
-  ['discuss', 'Discuss', '/discuss'],
-  ['roadmap', 'Roadmap', '/roadmap'],
-  ['clock', 'Mock Test', '/mock'],
-  ['settings', 'Settings', '/settings']
-];
-
-export default function Sidebar() {
-  const { user } = useAuth();
-  const items = user?.role === 'admin' ? [...NAV, ['admin', 'Admin', '/admin']] : NAV;
-  const nav = useRef(null);
-  const { pathname } = useLocation();
-
-  // On phones the menu is one row that scrolls sideways. Keep the open section in view.
-  useEffect(() => {
-    const open = nav.current.querySelector('.on');
-    if (!open) return;
-    const row = nav.current.getBoundingClientRect();
-    const item = open.getBoundingClientRect();
-    nav.current.scrollLeft += item.left - row.left - (row.width - item.width) / 2;
-  }, [pathname]);
-
+function Item({ item: [icon, label, path] }) {
   return (
-    <aside>
+    <NavLink to={path} title={label} className={({ isActive }) => (isActive ? 'on' : undefined)}>
+      <Icon name={icon} />
+      <span className="nl">{label}</span>
+    </NavLink>
+  );
+}
+
+export default function Sidebar({ mini, onFold }) {
+  const { user } = useAuth();
+  return (
+    <aside className="side">
       <Link className="brand" to="/" aria-label="CodeSphere home">
         <Logo />
-        <div className="bt">
-          <b>CodeSphere</b>
-          <small>Practice &bull; Learn &bull; Grow</small>
-        </div>
+        <span>CodeSphere</span>
       </Link>
-      <nav aria-label="Main" ref={nav}>
-        {items.map(([icon, label, path]) => (
-          <NavLink key={path} to={path} title={label} className={({ isActive }) => (isActive ? 'on' : undefined)}>
-            <Icon name={icon} />
-            <span className="nl">{label}</span>
-          </NavLink>
+      <nav aria-label="Main">
+        {SIDE.map((item) => (
+          <Item key={item[2]} item={item} />
         ))}
       </nav>
-      <div className="promo">
-        <Gem />
-        <h4>
-          Level Up Your
-          <br />
-          Coding Skills
-        </h4>
-        <p>One Problem at a Time</p>
-        <Link className="btn" to="/problems">
-          Start Practicing <Icon name="arrow" />
-        </Link>
-      </div>
-      <div className="legal">
-        <Link to="/privacy">Privacy Policy</Link>
-        <Link to="/terms">Terms</Link>
-      </div>
-      <div className="me">
-        <div className="av">
-          {user?.username.slice(0, 2).toUpperCase()}
-          <i />
-        </div>
-        <div className="mt">
-          <b>{user?.username}</b>
-          <small>{user?.role === 'admin' ? 'Administrator' : 'Member'}</small>
-        </div>
+      <div className="low">
+        <nav aria-label="Account">
+          {user?.role === 'admin' && <Item item={ADMIN} />}
+          {user && <Item item={SETTINGS} />}
+        </nav>
+        <button type="button" className="fold" onClick={onFold} aria-label={mini ? 'Widen the menu' : 'Narrow the menu'} title={mini ? 'Widen the menu' : 'Narrow the menu'}>
+          <Icon name="fold" />
+          <span className="nl">Narrow the menu</span>
+        </button>
       </div>
     </aside>
+  );
+}
+
+// The same sections as a row at the bottom of a phone.
+export function Dock() {
+  return (
+    <nav className="dock" aria-label="Main">
+      {DOCK.map(([icon, label, path]) => (
+        <NavLink key={path} to={path} className={({ isActive }) => (isActive ? 'on' : undefined)}>
+          <Icon name={icon} />
+          {label === 'Dashboard' ? 'Home' : label}
+        </NavLink>
+      ))}
+    </nav>
   );
 }

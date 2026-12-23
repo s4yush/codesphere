@@ -3,6 +3,7 @@ import { Link } from 'react-router-dom';
 import { api } from '../api/client';
 import { Icon } from '../components/Icons';
 import Progress from '../components/Progress';
+import Skeleton from '../components/Skeleton';
 import { useMeta } from '../hooks/useMeta';
 import { capitalize } from '../utils/format';
 
@@ -16,7 +17,7 @@ function Step({ step, number, current }) {
   );
   return (
     <li className={done ? 'done' : current ? 'now' : undefined}>
-      <span className="node">{done ? <Icon name="check" /> : number}</span>
+      <span className="node">{done ? <Icon name="tick" /> : number}</span>
       {step.total === 0 ? (
         <div className="step">
           <div className="stephead">
@@ -37,7 +38,7 @@ function Step({ step, number, current }) {
             {step.problems.map((p) => (
               <li key={p.slug}>
                 <span className={`st${p.solved ? ' done' : ''}`} title={p.solved ? 'Solved' : 'Not solved'}>
-                  {p.solved && <Icon name="check" />}
+                  {p.solved && <Icon name="tick" />}
                 </span>
                 <Link to={`/problems/${p.slug}`}>{p.title}</Link>
                 <span className={`tag t-${p.difficulty[0]}`}>{capitalize(p.difficulty)}</span>
@@ -85,7 +86,7 @@ export default function Roadmap() {
           </button>
         </div>
       )}
-      {!data && !error && <p className="empty">Loading the roadmap...</p>}
+      {!data && !error && <Skeleton rows={5} tall label="Loading the roadmap" />}
       {data && (
         <>
           <div className="total">

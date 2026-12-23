@@ -6,7 +6,6 @@ export default function MockBar({ test, slug, over, onEnd }) {
   const left = useCountdown(test.secondsLeft, onEnd);
   return (
     <section className="glass mockbar" aria-label="Mock test">
-      <b>Mock test</b>
       {over ? (
         <span className="err">Time is up. Answers you submit now no longer count.</span>
       ) : (

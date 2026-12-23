@@ -10,7 +10,7 @@
   <a href="https://github.com/s4yush/codesphere/actions/workflows/ci.yml"><img src="https://github.com/s4yush/codesphere/actions/workflows/ci.yml/badge.svg?branch=main" alt="Result of the automatic checks"></a>
 </p>
 
-![A solved question with the editor and the test results](docs/images/problem.jpg)
+![A solved question with the editor, the test results and a speed comparison](docs/images/problem.jpg)
 
 ## Try it
 
@@ -23,28 +23,33 @@
 | Part | What you get |
 | --- | --- |
 | Questions | Areas, difficulty, tags, filters, saved questions, hints, an editorial that opens after solving, a question of the day |
-| Editor | Runs on the samples or on your own input, submits against every test, keeps your code, shows your earlier submissions |
+| Editor | Panels you can resize or open in full screen, runs on the samples or on your own input, submits against every test, shows how fast you were compared with others |
+| Your work | Code that saves itself, earlier versions of it, all your submissions, private notes on every question, a stopwatch |
 | Roadmap | 13 topics from first programs to number theory. A question joins a topic through its tags |
 | Mock test | Random questions and a clock. Hints, editorials and discussions stay closed until the test ends |
 | Discuss | Posts and replies with code blocks, votes, topics and search. Every question has its own discussions |
-| Accounts | Sign-up by email or with Google, change of username and password, log out on other devices, public profile, leaderboard, progress charts |
+| Progress | A streak, a calendar with a year of activity, charts by difficulty and area, a leaderboard for the week, the month and all time |
+| Accounts | Sign-up by email or with Google, change of username and password, log out on other devices, a public profile with languages, topics and badges |
+| Everywhere | Dark and light mode, search with Ctrl + K (⌘ K on a Mac), works on phones |
 | Admin | Add, edit, import and check questions, manage areas and users, moderate discussions, see a question report and page views |
-
-**Contests** and **Premium** are only entries in the menu so far. They show a "not available yet" page.
 
 ## Pictures
 
 They show example data.
 
-| Home | Roadmap |
+| Dashboard | Questions |
 | --- | --- |
-| ![Home page with progress and leaderboard](docs/images/home.jpg) | ![Roadmap with topics and progress](docs/images/roadmap.jpg) |
+| ![Dashboard with a globe of questions, progress and a calendar](docs/images/home.jpg) | ![List of questions with filters and progress](docs/images/list.jpg) |
 
 | Mock test | Discuss |
 | --- | --- |
 | ![A running mock test](docs/images/mock.jpg) | ![List of discussions with votes and replies](docs/images/discuss.jpg) |
 
-![Sign-up, home and a question on a phone](docs/images/phone.jpg)
+| First page | Profile in light mode |
+| --- | --- |
+| ![First page with a turning globe made of code](docs/images/landing.jpg) | ![Public profile with a year of activity](docs/images/profile.jpg) |
+
+![First page, dashboard and a question on a phone](docs/images/phone.jpg)
 
 ## Built with
 

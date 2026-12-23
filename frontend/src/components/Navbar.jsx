@@ -1,51 +1,46 @@
-import { useEffect, useRef, useState } from 'react';
-import { Link, useNavigate, useSearchParams } from 'react-router-dom';
+import { useEffect, useState } from 'react';
+import { Link, useLocation } from 'react-router-dom';
+import { api } from '../api/client';
 import { useAuth } from '../context/AuthContext';
+import { useUI } from '../context/UIContext';
+import { Logo } from './Graphics';
 import { Icon } from './Icons';
+import ThemeButton from './ThemeButton';
+import UserMenu from './UserMenu';
+
+function Streak() {
+  const { pathname } = useLocation();
+  const [streak, setStreak] = useState(null);
+  useEffect(() => {
+    api.streak().then(setStreak).catch(() => null);
+  }, [pathname]);
+  if (!streak) return null;
+  const text = streak.days === 0 ? 'No streak yet. Submit an answer to start one.' : `${streak.days} day streak. ${streak.today ? 'Today is done.' : 'Submit an answer today to keep it.'}`;
+  return (
+    <Link className={`streak${streak.today ? ' lit' : ''}`} to="/dashboard" title={text} aria-label={text}>
+      <Icon name="flame" />
+      {streak.days}
+    </Link>
+  );
+}
 
 export default function Navbar() {
-  const { logout } = useAuth();
-  const navigate = useNavigate();
-  const input = useRef(null);
-  const [params] = useSearchParams();
-  const q = params.get('q') || '';
-  const [term, setTerm] = useState(q);
-
-  useEffect(() => setTerm(q), [q]);
-
-  useEffect(() => {
-    const onKey = (event) => {
-      if ((event.ctrlKey || event.metaKey) && event.key.toLowerCase() === 'k') {
-        event.preventDefault();
-        input.current?.focus();
-      }
-    };
-    window.addEventListener('keydown', onKey);
-    return () => window.removeEventListener('keydown', onKey);
-  }, []);
-
-  const submit = (event) => {
-    event.preventDefault();
-    const next = term.trim();
-    navigate(next ? `/problems?q=${encodeURIComponent(next)}` : '/problems');
-  };
-
+  const { user } = useAuth();
+  const { openPalette } = useUI();
   return (
-    <div className="top">
-      <form className="glass search" onSubmit={submit} role="search">
-        <Icon name="search" />
-        <input ref={input} value={term} onChange={(e) => setTerm(e.target.value)} placeholder="Search problems, tags..." aria-label="Search problems" />
-        <kbd>(Ctrl + K)</kbd>
-      </form>
-      <Link className="prem" to="/premium">
-        <span className="pc">
-          <Icon name="crown" />
-        </span>
-        <span>Go Premium</span>
+    <header className="top">
+      <Link className="brand" to="/" aria-label="CodeSphere home">
+        <Logo />
       </Link>
-      <button className="glass ib" type="button" onClick={() => logout()} aria-label="Log out" title="Log out">
-        <Icon name="logout" />
+      <button type="button" className="find" onClick={openPalette} aria-label="Search">
+        <Icon name="search" />
+        <span>Search or jump to</span>
+        <kbd>{/Mac|iPhone|iPad/.test(navigator.platform) ? '⌘' : 'Ctrl'} K</kbd>
       </button>
-    </div>
+      <span className="grow" />
+      {user && <Streak />}
+      <ThemeButton />
+      <UserMenu />
+    </header>
   );
 }

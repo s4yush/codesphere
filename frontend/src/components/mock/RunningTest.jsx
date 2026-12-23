@@ -1,19 +1,21 @@
 import { useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import { api } from '../../api/client';
+import { useUI } from '../../context/UIContext';
 import { useCountdown } from '../../hooks/useCountdown';
 import { capitalize, clock } from '../../utils/format';
 import MockProblems from './MockProblems';
 
 export default function RunningTest({ test, onEnd }) {
   const navigate = useNavigate();
+  const { ask } = useUI();
   const [error, setError] = useState('');
   const left = useCountdown(test.secondsLeft, onEnd);
   const next = test.problems.find((p) => !p.solved && p.available);
 
   const finish = async () => {
     const open = test.total - test.solved;
-    if (open > 0 && !window.confirm(`${open} ${open === 1 ? 'question is' : 'questions are'} not solved yet. Finish the test now?`)) return;
+    if (open > 0 && !(await ask({ title: 'Finish the test now?', text: `${open} ${open === 1 ? 'question is' : 'questions are'} not solved yet.`, action: 'Finish test' }))) return;
     setError('');
     try {
       await api.finishMockTest(test.id);

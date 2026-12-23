@@ -1,106 +1,73 @@
-import { useState } from 'react';
-import { Link } from 'react-router-dom';
 import { api } from '../api/client';
+import Avatar from '../components/Avatar';
+import AboutForm from '../components/settings/AboutForm';
 import GoogleAccount from '../components/settings/GoogleAccount';
 import PasswordForm from '../components/settings/PasswordForm';
 import UsernameForm from '../components/settings/UsernameForm';
 import { useAuth } from '../context/AuthContext';
+import { useUI } from '../context/UIContext';
 import { useAuthOptions } from '../hooks/useAuthOptions';
 import { useMeta } from '../hooks/useMeta';
 import { monthYear } from '../utils/format';
 
 export default function Profile() {
   useMeta('Settings');
-  const { user, logout, refresh, update } = useAuth();
+  const { user, logout, update } = useAuth();
+  const { toast } = useUI();
   const options = useAuthOptions();
-  const [message, setMessage] = useState('');
-  const [error, setError] = useState('');
 
-  // Runs an action and shows its result under the account details.
   const act = async (action, done) => {
-    setError('');
-    setMessage('');
     try {
       await action();
-      setMessage(done);
+      toast(done);
     } catch (e) {
-      setError(e.message);
+      toast(e.message, 'bad');
     }
   };
 
-  const resend = () => act(api.resendVerification, 'Verification email sent. Check your inbox.');
-  const togglePublic = (event) => {
-    const isPublic = event.target.checked;
-    act(async () => {
-      await api.updateProfile(isPublic);
-      await refresh();
-    }, isPublic ? 'Your profile is public.' : 'Your profile is private.');
-  };
-  const endOthers = () => act(async () => update(await api.endOtherSessions()), 'Every other device has been logged out.');
-
   return (
-    <div className="stack">
+    <div className="stack settings">
+      <h1>Settings</h1>
       <section className="glass panel">
-        <h1>Settings</h1>
-        <dl className="facts">
+        <div className="person">
+          <Avatar name={user.username} size="lg" />
           <div>
-            <dt>Username</dt>
-            <dd>{user.username}</dd>
-          </div>
-          <div>
-            <dt>Email</dt>
-            <dd>
+            <h2>{user.username}</h2>
+            <p className="note">
               {user.email} <span className={`vd ${user.emailVerified ? 'ok' : 'bad'}`}>{user.emailVerified ? 'Verified' : 'Not verified'}</span>
-            </dd>
+            </p>
+            <p className="note small">
+              {user.role === 'admin' ? 'Administrator' : 'Member'} since {monthYear(user.createdAt)}
+            </p>
           </div>
+        </div>
+        {!user.emailVerified && options?.email && (
           <div>
-            <dt>Role</dt>
-            <dd>{user.role === 'admin' ? 'Administrator' : 'Member'}</dd>
-          </div>
-          <div>
-            <dt>Joined</dt>
-            <dd>{monthYear(user.createdAt)}</dd>
-          </div>
-        </dl>
-        <label className="chk">
-          <input type="checkbox" checked={user.profilePublic} onChange={togglePublic} />
-          Public profile. Anyone with the link can see your solved count, badges and recent solves.
-        </label>
-        {user.profilePublic && (
-          <p className="note">
-            Your profile: <Link to={`/u/${user.username}`}>/u/{user.username}</Link>
-          </p>
-        )}
-        {message && (
-          <p className="ok" role="status">
-            {message}
-          </p>
-        )}
-        {error && (
-          <p className="err" role="alert">
-            {error}
-          </p>
-        )}
-        <div className="actions">
-          {!user.emailVerified && options?.email && (
-            <button className="btn2" type="button" onClick={resend}>
+            <button className="btn2" type="button" onClick={() => act(api.resendVerification, 'Verification email sent')}>
               Send verification email
             </button>
-          )}
-          <button className="btn2" type="button" onClick={endOthers}>
+          </div>
+        )}
+      </section>
+      <AboutForm />
+      <section className="glass panel">
+        <h2>Username</h2>
+        <UsernameForm />
+      </section>
+      {options?.google && <GoogleAccount />}
+      <PasswordForm />
+      <section className="glass panel">
+        <h2>Devices</h2>
+        <p className="note">Used a shared computer? Log out everywhere except here.</p>
+        <div className="actions">
+          <button className="btn2" type="button" onClick={() => act(async () => update(await api.endOtherSessions()), 'Every other device is logged out')}>
             Log out other devices
           </button>
           <button className="btn2" type="button" onClick={() => logout()}>
-            Log out
+            Log out here
           </button>
         </div>
       </section>
-      {options?.google && <GoogleAccount />}
-      <section className="glass panel">
-        <h2>Change username</h2>
-        <UsernameForm />
-      </section>
-      <PasswordForm />
     </div>
   );
 }

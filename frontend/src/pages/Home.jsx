@@ -1,68 +1,64 @@
-import { useMeta } from '../hooks/useMeta';
-import { useEffect, useState } from 'react';
+import { useState } from 'react';
 import { api } from '../api/client';
-import DailyStrip from '../components/dashboard/DailyStrip';
-import Hero from '../components/dashboard/Hero';
-import Stats from '../components/dashboard/Stats';
-import ProgressCard from '../components/dashboard/ProgressCard';
-import DistributionCard from '../components/dashboard/DistributionCard';
-import QuickActions from '../components/dashboard/QuickActions';
+import DailyCard, { QuickLink } from '../components/DailyCard';
+import ErrorNote from '../components/ErrorNote';
+import Heatmap from '../components/Heatmap';
+import MonthCard from '../components/MonthCard';
+import Skeleton from '../components/Skeleton';
+import SolvedRing from '../components/SolvedRing';
 import ActivityCard from '../components/dashboard/ActivityCard';
-import SkillsCard from '../components/dashboard/SkillsCard';
+import Hero from '../components/dashboard/Hero';
 import LeaderboardCard from '../components/dashboard/LeaderboardCard';
+import ProgressCard from '../components/dashboard/ProgressCard';
+import SkillsCard from '../components/dashboard/SkillsCard';
+import { useLoad } from '../hooks/useLoad';
+import { useMeta } from '../hooks/useMeta';
 
 export default function Home() {
   useMeta('Dashboard');
   const [range, setRange] = useState('1M');
-  const [data, setData] = useState(null);
-  const [error, setError] = useState('');
-  const [attempt, setAttempt] = useState(0);
+  const { data, error, retry } = useLoad((signal) => api.dashboard(range, signal), [range]);
+  const problems = useLoad((signal) => api.problems({}, signal), []).data;
 
-  useEffect(() => {
-    const controller = new AbortController();
-    setError('');
-    api
-      .dashboard(range, controller.signal)
-      .then(setData)
-      .catch((e) => e.name !== 'AbortError' && setError(e.message));
-    return () => controller.abort();
-  }, [range, attempt]);
-
-  if (error && !data) {
-    return (
-      <div className="glass panel">
-        <p className="err">{error}</p>
-        <button className="btn2 primary" type="button" onClick={() => setAttempt((n) => n + 1)}>
-          Try again
-        </button>
-      </div>
-    );
-  }
   if (!data) {
     return (
-      <div className="pagewait" role="status" aria-label="Loading dashboard">
-        <div className="lbar wide">
-          <i />
-        </div>
+      <div className="stack">
+        {error ? (
+          <section className="glass panel">
+            <ErrorNote message={error} onRetry={retry} />
+          </section>
+        ) : (
+          <Skeleton rows={7} tall label="Loading your dashboard" />
+        )}
       </div>
     );
   }
 
   return (
-    <>
-      <Hero username={data.user.username} joinedAt={data.user.joinedAt} streak={data.streak} />
-      <Stats stats={data.stats} series={data.series} />
-      <DailyStrip />
-      <section className="row">
-        <ProgressCard points={data.progress} range={range} onRange={setRange} />
-        <DistributionCard distribution={data.distribution} />
-        <QuickActions />
-      </section>
-      <section className="row2">
-        <ActivityCard activity={data.activity} />
+    <div className="stack">
+      <Hero username={data.user.username} stats={data.stats} streak={data.streak} problems={problems} />
+      <ErrorNote message={error} onRetry={retry} />
+      <div className="cols3">
+        <DailyCard problems={problems} />
+        <QuickLink icon="roadmap" title="Follow the roadmap" text="Topics in the right order" to="/roadmap" />
+        <QuickLink icon="discuss" title="Ask and answer" text="Community" to="/discuss" />
+      </div>
+      <div className="cols3">
+        <section className="glass">
+          <div className="ch">
+            <h2>Solved problems</h2>
+          </div>
+          <SolvedRing solved={data.solvedBy} available={data.distribution} />
+        </section>
         <SkillsCard skills={data.skills} />
+        <MonthCard days={data.calendar.days} streak={data.streak} />
+      </div>
+      <Heatmap calendar={data.calendar} streak={data.streak} />
+      <ProgressCard points={data.progress} range={range} onRange={setRange} />
+      <div className="cols2">
+        <ActivityCard activity={data.activity} />
         <LeaderboardCard leaders={data.leaders} me={data.me} ranked={data.ranked} />
-      </section>
-    </>
+      </div>
+    </div>
   );
 }

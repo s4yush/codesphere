@@ -1,8 +1,10 @@
 import { Link } from 'react-router-dom';
+import Avatar from '../Avatar';
 
 export default function Byline({ author }) {
   return (
     <>
+      <Avatar name={author.username} size="sm" />
       <Link className="who" to={`/u/${author.username}`}>
         {author.username}
       </Link>

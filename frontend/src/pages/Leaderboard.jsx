@@ -1,62 +1,66 @@
-import { useMeta } from '../hooks/useMeta';
-import { useEffect, useState } from 'react';
+import { useState } from 'react';
 import { Link } from 'react-router-dom';
 import { api } from '../api/client';
+import Avatar from '../components/Avatar';
+import ErrorNote from '../components/ErrorNote';
+import { Medal } from '../components/Graphics';
+import Skeleton from '../components/Skeleton';
 import { useAuth } from '../context/AuthContext';
-import { RankBadge } from '../components/dashboard/LeaderboardCard';
+import { useLoad } from '../hooks/useLoad';
+import { useMeta } from '../hooks/useMeta';
+
+const PERIODS = [
+  ['week', 'Past 7 days'],
+  ['month', 'Past 30 days'],
+  ['', 'All time']
+];
 
 export default function Leaderboard() {
-  useMeta('Leaderboard');
+  useMeta('Leaderboard', 'Who solved the most problems on CodeSphere this week, this month and overall.');
   const { user } = useAuth();
-  const [rows, setRows] = useState(null);
-  const [error, setError] = useState('');
-  const [attempt, setAttempt] = useState(0);
-
-  useEffect(() => {
-    setError('');
-    api.leaderboard().then(setRows).catch((e) => setError(e.message));
-  }, [attempt]);
+  const [period, setPeriod] = useState('');
+  const { data: rows, error, retry } = useLoad(() => api.leaderboard(period), [period]);
 
   return (
     <section className="glass panel">
-      <h1>Leaderboard</h1>
-      <p className="note">Points: 10 for each easy, 20 for each medium and 30 for each hard problem solved.</p>
-      {error && (
-        <div className="actions">
-          <p className="err" role="alert">
-            {error}
-          </p>
-          {!rows && (
-            <button className="btn2 slim" type="button" onClick={() => setAttempt((n) => n + 1)}>
-              Try again
+      <div className="th">
+        <h1>Leaderboard</h1>
+        <div className="subtabs" role="group" aria-label="Period">
+          {PERIODS.map(([key, name]) => (
+            <button key={key} type="button" className={period === key ? 'on' : undefined} aria-pressed={period === key} onClick={() => setPeriod(key)}>
+              {name}
             </button>
-          )}
+          ))}
         </div>
-      )}
-      {!rows && !error && <p className="empty">Loading...</p>}
-      {rows && rows.length === 0 && <p className="empty">No one is ranked yet.</p>}
-      {rows && rows.length > 0 && (
+      </div>
+      <p className="note">An easy problem gives 10 points, a medium one 20 and a hard one 30. Each problem counts once, on the day you first solve it.</p>
+      <ErrorNote message={error} onRetry={retry} />
+      {!rows && !error && <Skeleton rows={6} tall label="Loading the leaderboard" />}
+      {rows?.length === 0 && <p className="empty">{period ? 'Nobody solved a new problem in this time.' : 'Nobody is ranked yet.'}</p>}
+      {rows?.length > 0 && (
         <div className="tablewrap">
-          <table className="tbl">
+          <table className="tbl ranks">
             <thead>
               <tr>
                 <th>Rank</th>
-                <th>User</th>
-                <th>Solved</th>
-                <th>Points</th>
+                <th>Name</th>
+                <th className="num">Solved</th>
+                <th className="num">Points</th>
               </tr>
             </thead>
             <tbody>
               {rows.map((row) => (
                 <tr key={row.username} className={row.username === user?.username ? 'mine' : undefined}>
-                  <td>
-                    <RankBadge rank={row.rank} />
-                  </td>
+                  <td>{row.rank <= 3 ? <Medal rank={row.rank} /> : <span className="num rankno">{row.rank}</span>}</td>
                   <td className="tt">
-                    <Link to={`/u/${row.username}`}>{row.username}</Link>
+                    <Link className="person" to={`/u/${row.username}`}>
+                      <Avatar name={row.username} />
+                      {row.username}
+                      {row.username === user?.username && <span className="tagchip">You</span>}
+                    </Link>
                   </td>
-                  <td>{row.solved}</td>
-                  <td>{row.points.toLocaleString()}</td>
+                  <td className="num">{row.solved}</td>
+                  <td className="num">{row.points.toLocaleString()}</td>
                 </tr>
               ))}
             </tbody>

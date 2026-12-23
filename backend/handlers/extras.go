@@ -8,6 +8,7 @@ import (
 	"time"
 
 	"codesphere/middleware"
+	"codesphere/models"
 	"codesphere/utils"
 
 	"github.com/jackc/pgx/v5"
@@ -200,16 +201,26 @@ type profileResponse struct {
 	Streak       int            `json:"streak"`
 	Badges       []badge        `json:"badges"`
 	Recent       []recentSolve  `json:"recent"`
+	Bio          string         `json:"bio"`
+	Location     string         `json:"location"`
+	Website      string         `json:"website"`
+	Github       string         `json:"github"`
+	// Available is the number of published problems per difficulty.
+	Available models.Distribution     `json:"available"`
+	Calendar  models.ActivityCalendar `json:"calendar"`
+	Languages []models.NameCount      `json:"languages"`
+	Topics    []models.NameCount      `json:"topics"`
 }
 
 func (h *Handler) PublicProfile(w http.ResponseWriter, r *http.Request) {
 	ctx := r.Context()
 	var userID int64
 	var public bool
-	p := profileResponse{ByDifficulty: map[string]int{"easy": 0, "medium": 0, "hard": 0}, Recent: []recentSolve{}}
+	p := profileResponse{Recent: []recentSolve{}}
 	err := h.DB.QueryRow(ctx,
-		`SELECT id, username, created_at, profile_public FROM users WHERE lower(username) = lower($1)`, r.PathValue("username"),
-	).Scan(&userID, &p.Username, &p.JoinedAt, &public)
+		`SELECT id, username, created_at, profile_public, bio, location, website, github FROM users
+		 WHERE lower(username) = lower($1) AND NOT is_blocked`, r.PathValue("username"),
+	).Scan(&userID, &p.Username, &p.JoinedAt, &public, &p.Bio, &p.Location, &p.Website, &p.Github)
 	if errors.Is(err, pgx.ErrNoRows) || (err == nil && !public) {
 		utils.Error(w, http.StatusNotFound, "profile not found")
 		return
@@ -219,25 +230,29 @@ func (h *Handler) PublicProfile(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	rows, err := h.DB.Query(ctx,
-		`SELECT p.difficulty, count(DISTINCT s.problem_id) FROM submissions s JOIN problems p ON p.id = s.problem_id AND p.published
-		 WHERE s.user_id = $1 AND s.verdict = 'accepted' GROUP BY p.difficulty`, userID)
+	solved, err := h.solvedByDifficulty(ctx, userID)
 	if err != nil {
 		serverError(w, err)
 		return
 	}
-	for rows.Next() {
-		var difficulty string
-		var n int
-		if err := rows.Scan(&difficulty, &n); err != nil {
-			rows.Close()
-			serverError(w, err)
-			return
-		}
-		p.ByDifficulty[difficulty] = n
-		p.Solved += n
+	p.Solved = solved.Total
+	p.ByDifficulty = map[string]int{"easy": solved.Easy, "medium": solved.Medium, "hard": solved.Hard}
+	if p.Available, err = h.publishedByDifficulty(ctx); err != nil {
+		serverError(w, err)
+		return
 	}
-	rows.Close()
+	if p.Calendar, err = h.activity(ctx, userID, time.Now().UTC().Truncate(24*time.Hour)); err != nil {
+		serverError(w, err)
+		return
+	}
+	if p.Languages, err = h.solvedPer(ctx, userID, "language"); err != nil {
+		serverError(w, err)
+		return
+	}
+	if p.Topics, err = h.solvedPer(ctx, userID, "tag"); err != nil {
+		serverError(w, err)
+		return
+	}
 	p.Points = p.ByDifficulty["easy"]*10 + p.ByDifficulty["medium"]*20 + p.ByDifficulty["hard"]*30
 
 	if p.Streak, err = h.userStreak(ctx, userID); err != nil {
@@ -246,7 +261,7 @@ func (h *Handler) PublicProfile(w http.ResponseWriter, r *http.Request) {
 	}
 	p.Badges = badgesFor(p.Solved, p.ByDifficulty["hard"], p.Streak)
 
-	ranked, err := h.rankings(ctx, 100000)
+	ranked, err := h.rankings(ctx, 0, 100000)
 	if err != nil {
 		serverError(w, err)
 		return

@@ -39,7 +39,7 @@ export default function VerifyPanel({ problemId, languages }) {
           Run all tests
         </button>
       </div>
-      <div className="editor short">
+      <div className="editor">
         <CodeEditor language={language} value={code} onChange={setCode} />
       </div>
       <OutputPanel result={result} loading={loading} error={error} idle="Results appear here." />

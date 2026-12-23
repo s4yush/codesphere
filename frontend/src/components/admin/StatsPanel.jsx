@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react';
 import { api } from '../../api/client';
+import Skeleton from '../Skeleton';
 
 export default function StatsPanel() {
   const [rows, setRows] = useState(null);
@@ -14,7 +15,7 @@ export default function StatsPanel() {
       <h2>Question report</h2>
       <p className="note">Sorted by submissions. A very low acceptance rate on a question with many submissions can mean the question or its test cases are wrong.</p>
       {error && <p className="err">{error}</p>}
-      {!rows && !error && <p className="empty">Loading...</p>}
+      {!rows && !error && <Skeleton rows={5} tall />}
       {rows && rows.length === 0 && <p className="empty">No questions yet.</p>}
       {rows && rows.length > 0 && (
         <div className="tablewrap">

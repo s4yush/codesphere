@@ -4,6 +4,7 @@ import { api } from '../api/client';
 import ThreadList from '../components/discuss/ThreadList';
 import { TOPICS } from '../components/discuss/topics';
 import { Icon } from '../components/Icons';
+import Skeleton from '../components/Skeleton';
 import { useMeta } from '../hooks/useMeta';
 
 export default function Discuss() {
@@ -95,7 +96,7 @@ export default function Discuss() {
           </button>
         </div>
       )}
-      {!data && !error && <p className="empty">Loading discussions...</p>}
+      {!data && !error && <Skeleton rows={5} tall label="Loading discussions" />}
       {data && data.threads.length === 0 && (
         <div>
           <p className="empty">{filtered ? 'No discussions match.' : 'Nobody has started a discussion yet. Be the first.'}</p>

@@ -60,7 +60,7 @@ export const api = {
   resetPassword: (body) => request('/auth/reset-password', { method: 'POST', body }),
   verifyEmail: (token) => request('/auth/verify-email', { method: 'POST', body: { token } }),
   resendVerification: () => request('/auth/resend-verification', { method: 'POST' }),
-  updateProfile: (isPublic) => request('/auth/profile', { method: 'PUT', body: { public: isPublic } }),
+  updateProfile: (body) => request('/auth/profile', { method: 'PUT', body }),
   authOptions: () => request('/auth/options'),
   // A page to visit, not a request: Google asks the visitor there and sends them back.
   googleUrl: (params) => `${API_BASE}/api/auth/google/start${query(params)}`,
@@ -97,7 +97,11 @@ export const api = {
   submit: (slug, body) => request(`/problems/${slug}/submit`, { method: 'POST', body }),
   submissions: (params) => request(`/submissions${query(params)}`),
   dashboard: (range, signal) => request(`/dashboard${query({ range })}`, { signal }),
-  leaderboard: () => request('/leaderboard'),
+  leaderboard: (period) => request(`/leaderboard${query({ period })}`),
+  streak: () => request('/streak'),
+  speed: (id) => request(`/submissions/${id}/speed`),
+  note: (slug) => request(`/problems/${slug}/note`),
+  saveNote: (slug, body) => request(`/problems/${slug}/note`, { method: 'PUT', body: { body } }),
   admin: {
     problems: () => request('/admin/problems'),
     problem: (id) => request(`/admin/problems/${id}`),
