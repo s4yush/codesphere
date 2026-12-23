@@ -1,0 +1,91 @@
+import { Fragment, useEffect, useState } from 'react';
+import { Link } from 'react-router-dom';
+import { api } from '../api/client';
+import { useMeta } from '../hooks/useMeta';
+import { VERDICTS, capitalize, timeAgo } from '../utils/format';
+
+export default function Analytics() {
+  useMeta('Submissions');
+  const [rows, setRows] = useState(null);
+  const [error, setError] = useState('');
+  const [open, setOpen] = useState(null);
+
+  useEffect(() => {
+    api.submissions({ limit: 100 }).then(setRows).catch((e) => setError(e.message));
+  }, []);
+
+  const toggle = async (row) => {
+    if (open?.id === row.id) {
+      setOpen(null);
+      return;
+    }
+    try {
+      setOpen(await api.submission(row.id));
+    } catch (e) {
+      setError(e.message);
+    }
+  };
+
+  return (
+    <section className="glass panel">
+      <h1>Submissions</h1>
+      {error && <p className="err">{error}</p>}
+      {!rows && !error && <p className="empty">Loading...</p>}
+      {rows && rows.length === 0 && <p className="empty">You have not submitted anything yet.</p>}
+      {rows && rows.length > 0 && (
+        <div className="tablewrap">
+          <table className="tbl">
+            <thead>
+              <tr>
+                <th>Problem</th>
+                <th>Difficulty</th>
+                <th>Language</th>
+                <th>Result</th>
+                <th>Tests</th>
+                <th>Runtime</th>
+                <th>When</th>
+                <th />
+              </tr>
+            </thead>
+            <tbody>
+              {rows.map((s) => (
+                <Fragment key={s.id}>
+                  <tr>
+                    <td className="tt">
+                      <Link to={`/problems/${s.problemSlug}`}>{s.problemTitle}</Link>
+                    </td>
+                    <td>
+                      <span className={`tag t-${s.difficulty[0]}`}>{capitalize(s.difficulty)}</span>
+                    </td>
+                    <td>{s.language}</td>
+                    <td>
+                      <span className={`vd ${s.verdict === 'accepted' ? 'ok' : 'bad'}`}>{VERDICTS[s.verdict] || s.verdict}</span>
+                    </td>
+                    <td>
+                      {s.passed} / {s.total}
+                    </td>
+                    <td>{s.runtimeMs} ms</td>
+                    <td>{timeAgo(s.createdAt)}</td>
+                    <td className="ac">
+                      <button type="button" className="btn2 slim" onClick={() => toggle(s)}>
+                        {open?.id === s.id ? 'Hide code' : 'View code'}
+                      </button>
+                    </td>
+                  </tr>
+                  {open?.id === s.id && (
+                    <tr>
+                      <td colSpan={8} className="codecell">
+                        {open.error && <p className="err">{open.error}</p>}
+                        <pre className="codeview">{open.code}</pre>
+                      </td>
+                    </tr>
+                  )}
+                </Fragment>
+              ))}
+            </tbody>
+          </table>
+        </div>
+      )}
+    </section>
+  );
+}

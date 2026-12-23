@@ -1,0 +1,116 @@
+import { useMeta } from '../hooks/useMeta';
+import { useCallback, useEffect, useState } from 'react';
+import { api } from '../api/client';
+import CategoryManager from '../components/admin/CategoryManager';
+import ProblemForm from '../components/admin/ProblemForm';
+import ProblemTable from '../components/admin/ProblemTable';
+import ImportPanel from '../components/admin/ImportPanel';
+import StatsPanel from '../components/admin/StatsPanel';
+import TrafficPanel from '../components/admin/TrafficPanel';
+import UsersPanel from '../components/admin/UsersPanel';
+import VerifyPanel from '../components/admin/VerifyPanel';
+
+export default function Admin() {
+  useMeta('Admin');
+  const [tab, setTab] = useState('questions');
+  const [categories, setCategories] = useState([]);
+  const [languages, setLanguages] = useState([]);
+  const [problems, setProblems] = useState(null);
+  const [editing, setEditing] = useState(null);
+  const [error, setError] = useState('');
+
+  const loadCategories = useCallback(() => api.categories().then(setCategories).catch((e) => setError(e.message)), []);
+  const loadProblems = useCallback(() => api.admin.problems().then(setProblems).catch((e) => setError(e.message)), []);
+
+  useEffect(() => {
+    loadCategories();
+    loadProblems();
+    api.languages().then(setLanguages).catch(() => setLanguages([]));
+  }, [loadCategories, loadProblems]);
+
+  const startNew = () => {
+    setEditing({ detail: null });
+    setTab('form');
+  };
+
+  const startEdit = async (id) => {
+    setError('');
+    try {
+      setEditing({ detail: await api.admin.problem(id) });
+      setTab('form');
+    } catch (e) {
+      setError(e.message);
+    }
+  };
+
+  const remove = async (problem) => {
+    if (!window.confirm(`Delete "${problem.title}"? Its test cases and submissions will be removed.`)) return;
+    setError('');
+    try {
+      await api.admin.deleteProblem(problem.id);
+      loadProblems();
+      loadCategories();
+    } catch (e) {
+      setError(e.message);
+    }
+  };
+
+  const saved = async (id) => {
+    await Promise.all([loadProblems(), loadCategories()]);
+    setEditing({ detail: await api.admin.problem(id) });
+  };
+
+  const close = () => {
+    setEditing(null);
+    setTab('questions');
+  };
+
+  return (
+    <div className="adminwrap">
+      <div className="glass panel">
+        <div className="th">
+          <h1>Admin</h1>
+          <div className="subtabs" role="tablist">
+            <button type="button" className={tab === 'questions' ? 'on' : undefined} onClick={() => setTab('questions')}>
+              Questions
+            </button>
+            <button type="button" className={tab === 'areas' ? 'on' : undefined} onClick={() => setTab('areas')}>
+              Areas
+            </button>
+            <button type="button" className={tab === 'users' ? 'on' : undefined} onClick={() => setTab('users')}>
+              Users
+            </button>
+            <button type="button" className={tab === 'import' ? 'on' : undefined} onClick={() => setTab('import')}>
+              Import
+            </button>
+            <button type="button" className={tab === 'stats' ? 'on' : undefined} onClick={() => setTab('stats')}>
+              Report
+            </button>
+            <button type="button" className={tab === 'traffic' ? 'on' : undefined} onClick={() => setTab('traffic')}>
+              Traffic
+            </button>
+          </div>
+          <button className="btn2 primary" type="button" onClick={startNew}>
+            Add question
+          </button>
+        </div>
+        {error && <p className="err">{error}</p>}
+        {tab === 'questions' && (problems ? <ProblemTable problems={problems} onEdit={startEdit} onDelete={remove} /> : <p className="empty">Loading...</p>)}
+      </div>
+
+      {tab === 'users' && <UsersPanel />}
+      {tab === 'import' && <ImportPanel onImported={() => { loadProblems(); loadCategories(); }} />}
+      {tab === 'stats' && <StatsPanel />}
+      {tab === 'traffic' && <TrafficPanel />}
+
+      {tab === 'areas' && <CategoryManager categories={categories} onChanged={() => { loadCategories(); loadProblems(); }} />}
+
+      {tab === 'form' && editing && (
+        <>
+          <ProblemForm key={editing.detail?.id ?? 'new'} categories={categories} detail={editing.detail} onSaved={saved} onCancel={close} />
+          {editing.detail && <VerifyPanel key={`v${editing.detail.id}`} problemId={editing.detail.id} languages={languages} />}
+        </>
+      )}
+    </div>
+  );
+}
