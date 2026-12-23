@@ -38,6 +38,9 @@ func TestLooksAutomated(t *testing.T) {
 	if looksAutomated(botFields{StartedAt: now.Add(-10 * time.Second).UnixMilli()}, 3*time.Second) {
 		t.Error("a human paced submission must pass")
 	}
+	if looksAutomated(botFields{StartedAt: now.Add(5 * time.Minute).UnixMilli()}, 3*time.Second) {
+		t.Error("a visitor whose clock runs ahead must pass")
+	}
 	if !looksAutomated(botFields{}, 3*time.Second) {
 		t.Error("missing start time must be flagged when a minimum age is required")
 	}

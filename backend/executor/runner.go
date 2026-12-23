@@ -298,6 +298,11 @@ func (r *Runner) docker(ctx context.Context, s spec) result {
 		mount += ":ro"
 	}
 	mem := fmt.Sprintf("%dm", s.memoryMB)
+	// Compiling needs more scratch space: a cold Go build alone fills over 60 MB.
+	tmp := "64m"
+	if s.writable {
+		tmp = "256m"
+	}
 	args := []string{
 		"run", "--rm", "-i", "--name", name,
 		"--network", "none",
@@ -308,7 +313,7 @@ func (r *Runner) docker(ctx context.Context, s spec) result {
 		"--cap-drop", "ALL",
 		"--security-opt", "no-new-privileges",
 		"--read-only",
-		"--tmpfs", "/tmp:rw,exec,size=64m",
+		"--tmpfs", "/tmp:rw,exec,size=" + tmp,
 		"-v", mount,
 		"-w", "/work",
 	}
@@ -388,11 +393,12 @@ func normalize(s string) string {
 }
 
 func trim(s string) string {
-	s = strings.TrimSpace(s)
+	// Postgres rejects NUL bytes and invalid UTF-8, so drop both here.
+	s = strings.TrimSpace(strings.ReplaceAll(s, "\x00", ""))
 	if len(s) > errorLimit {
-		return s[:errorLimit]
+		s = s[:errorLimit]
 	}
-	return s
+	return strings.ToValidUTF8(s, "")
 }
 
 func randomHex(n int) string {

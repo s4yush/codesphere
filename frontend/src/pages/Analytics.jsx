@@ -8,17 +8,20 @@ export default function Analytics() {
   useMeta('Submissions');
   const [rows, setRows] = useState(null);
   const [error, setError] = useState('');
+  const [attempt, setAttempt] = useState(0);
   const [open, setOpen] = useState(null);
 
   useEffect(() => {
+    setError('');
     api.submissions({ limit: 100 }).then(setRows).catch((e) => setError(e.message));
-  }, []);
+  }, [attempt]);
 
   const toggle = async (row) => {
     if (open?.id === row.id) {
       setOpen(null);
       return;
     }
+    setError('');
     try {
       setOpen(await api.submission(row.id));
     } catch (e) {
@@ -29,7 +32,18 @@ export default function Analytics() {
   return (
     <section className="glass panel">
       <h1>Submissions</h1>
-      {error && <p className="err">{error}</p>}
+      {error && (
+        <div className="actions">
+          <p className="err" role="alert">
+            {error}
+          </p>
+          {!rows && (
+            <button className="btn2 slim" type="button" onClick={() => setAttempt((n) => n + 1)}>
+              Try again
+            </button>
+          )}
+        </div>
+      )}
       {!rows && !error && <p className="empty">Loading...</p>}
       {rows && rows.length === 0 && <p className="empty">You have not submitted anything yet.</p>}
       {rows && rows.length > 0 && (

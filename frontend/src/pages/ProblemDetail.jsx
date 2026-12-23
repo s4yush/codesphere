@@ -11,46 +11,50 @@ import { loadCode, loadEditorPrefs, loadLanguage, saveCode, saveEditorPrefs, sav
 
 export default function ProblemDetail() {
   const { slug } = useParams();
+  // Remount per problem so late responses never land on a different one.
+  return <Workspace key={slug} slug={slug} />;
+}
+
+function Workspace({ slug }) {
   const [problem, setProblem] = useState(null);
   const [languages, setLanguages] = useState([]);
   const [language, setLanguage] = useState(loadLanguage);
   const [prefs, setPrefs] = useState(loadEditorPrefs);
-  const [code, setCode] = useState('');
+  const [code, setCode] = useState(() => loadCode(slug, language));
   const [tab, setTab] = useState('samples');
   const [stdin, setStdin] = useState('');
   const [result, setResult] = useState(null);
   const [error, setError] = useState('');
   const [loadError, setLoadError] = useState('');
-  const [busy, setBusy] = useState(false);
+  const [busy, setBusy] = useState('');
   const [hintCount, setHintCount] = useState(0);
   const [bookmarked, setBookmarked] = useState(false);
+  const [attempt, setAttempt] = useState(0);
 
   useEffect(() => {
-    setProblem(null);
-    setResult(null);
-    setError('');
+    let active = true;
     setLoadError('');
-    setHintCount(0);
     api
       .problem(slug)
       .then((data) => {
+        if (!active) return;
         setProblem(data);
         setBookmarked(data.bookmarked);
       })
-      .catch((e) => setLoadError(e.message));
-  }, [slug]);
+      .catch((e) => active && setLoadError(e.message));
+    return () => {
+      active = false;
+    };
+  }, [slug, attempt]);
 
   useEffect(() => {
     api.languages().then(setLanguages).catch(() => setLanguages([]));
-  }, []);
-
-  useEffect(() => {
-    setCode(loadCode(slug, language));
-  }, [slug, language]);
+  }, [attempt]);
 
   const changeLanguage = (next) => {
     saveLanguage(next);
     setLanguage(next);
+    setCode(loadCode(slug, next));
   };
 
   const changePrefs = (patch) => {
@@ -78,7 +82,7 @@ export default function ProblemDetail() {
   };
 
   const execute = async (kind) => {
-    setBusy(true);
+    setBusy(kind);
     setError('');
     setResult(null);
     try {
@@ -90,7 +94,7 @@ export default function ProblemDetail() {
     } catch (e) {
       setError(e.message);
     } finally {
-      setBusy(false);
+      setBusy('');
     }
   };
 
@@ -100,9 +104,14 @@ export default function ProblemDetail() {
     return (
       <div className="glass panel">
         <p className="err">{loadError}</p>
-        <Link className="btn2" to="/problems">
-          Back to problems
-        </Link>
+        <div className="actions">
+          <button className="btn2 primary" type="button" onClick={() => setAttempt((n) => n + 1)}>
+            Try again
+          </button>
+          <Link className="btn2" to="/problems">
+            Back to problems
+          </Link>
+        </div>
       </div>
     );
   }
@@ -127,7 +136,7 @@ export default function ProblemDetail() {
           <span className="cat">{problem.category}</span>
           <span className="cat">{problem.timeLimitMs} ms</span>
           {(problem.tags || []).map((t) => (
-            <Link key={t} className="tagchip" to={`/problems?tag=${t}`}>
+            <Link key={t} className="tagchip" to={`/problems?tag=${encodeURIComponent(t)}`}>
               {t}
             </Link>
           ))}
@@ -208,27 +217,27 @@ export default function ProblemDetail() {
             </select>
           </div>
           <div className="actions">
-            <button className="btn2" type="button" onClick={() => execute('run')} disabled={busy}>
-              Run
+            <button className="btn2" type="button" onClick={() => execute('run')} disabled={Boolean(busy) || !code.trim()}>
+              {busy === 'run' ? 'Running...' : 'Run'}
             </button>
-            <button className="btn2 primary" type="button" onClick={() => execute('submit')} disabled={busy}>
-              Submit
+            <button className="btn2 primary" type="button" onClick={() => execute('submit')} disabled={Boolean(busy) || !code.trim()}>
+              {busy === 'submit' ? 'Submitting...' : 'Submit'}
             </button>
           </div>
         </div>
         <div className="editor">
-          <CodeEditor language={language} value={code} onChange={changeCode} fontSize={prefs.fontSize} theme={prefs.theme} />
+          <CodeEditor key={language} language={language} value={code} onChange={changeCode} fontSize={prefs.fontSize} theme={prefs.theme} />
         </div>
         <div className="subtabs" role="tablist">
-          <button type="button" className={tab === 'samples' ? 'on' : undefined} onClick={() => setTab('samples')}>
+          <button type="button" role="tab" aria-selected={tab === 'samples'} className={tab === 'samples' ? 'on' : undefined} onClick={() => setTab('samples')}>
             Run on samples
           </button>
-          <button type="button" className={tab === 'custom' ? 'on' : undefined} onClick={() => setTab('custom')}>
+          <button type="button" role="tab" aria-selected={tab === 'custom'} className={tab === 'custom' ? 'on' : undefined} onClick={() => setTab('custom')}>
             Custom input
           </button>
         </div>
         {tab === 'custom' && <textarea className="field mono" rows={3} value={stdin} onChange={(e) => setStdin(e.target.value)} placeholder="Type the input your program should read" aria-label="Custom input" />}
-        <OutputPanel result={result} loading={busy} error={error} idle="Run your code to see the output. Submit checks it against every test case." />
+        <OutputPanel result={result} loading={Boolean(busy)} error={error} idle="Run your code to see the output. Submit checks it against every test case." />
       </section>
     </div>
   );

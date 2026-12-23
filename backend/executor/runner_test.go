@@ -1,6 +1,10 @@
 package executor
 
-import "testing"
+import (
+	"strings"
+	"testing"
+	"unicode/utf8"
+)
 
 func TestNormalize(t *testing.T) {
 	cases := []struct{ in, want string }{
@@ -13,6 +17,15 @@ func TestNormalize(t *testing.T) {
 		if got := normalize(c.in); got != c.want {
 			t.Errorf("normalize(%q) = %q, want %q", c.in, got, c.want)
 		}
+	}
+}
+
+func TestTrimIsStorable(t *testing.T) {
+	if got := trim("a\x00b\xff"); got != "ab" {
+		t.Errorf("trim = %q", got)
+	}
+	if got := trim("a" + strings.Repeat("é", errorLimit)); !utf8.ValidString(got) {
+		t.Error("trim must not cut a character in half")
 	}
 }
 

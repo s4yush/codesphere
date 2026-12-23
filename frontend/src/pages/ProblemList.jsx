@@ -12,6 +12,7 @@ export default function ProblemList() {
   const [tags, setTags] = useState([]);
   const [problems, setProblems] = useState(null);
   const [error, setError] = useState('');
+  const [attempt, setAttempt] = useState(0);
   const category = params.get('category') || '';
   const difficulty = params.get('difficulty') || '';
   const tag = params.get('tag') || '';
@@ -21,7 +22,7 @@ export default function ProblemList() {
   useEffect(() => {
     api.categories().then(setCategories).catch(() => setCategories([]));
     api.tags().then(setTags).catch(() => setTags([]));
-  }, []);
+  }, [attempt]);
 
   useEffect(() => {
     const controller = new AbortController();
@@ -31,7 +32,10 @@ export default function ProblemList() {
       .then(setProblems)
       .catch((e) => e.name !== 'AbortError' && setError(e.message));
     return () => controller.abort();
-  }, [category, difficulty, q, tag, bookmarked]);
+  }, [category, difficulty, q, tag, bookmarked, attempt]);
+
+  const filtered = Boolean(category || difficulty || q || tag || bookmarked);
+  const clear = () => setParams({}, { replace: true });
 
   const update = (key, value) => {
     const next = new URLSearchParams(params);
@@ -73,9 +77,14 @@ export default function ProblemList() {
             <option value="medium">Medium</option>
             <option value="hard">Hard</option>
           </select>
-          <button type="button" className={bookmarked ? 'on' : undefined} onClick={() => update('bookmarked', bookmarked ? '' : '1')}>
+          <button type="button" className={bookmarked ? 'on' : undefined} aria-pressed={Boolean(bookmarked)} onClick={() => update('bookmarked', bookmarked ? '' : '1')}>
             Saved
           </button>
+          {filtered && (
+            <button type="button" onClick={clear}>
+              Clear filters
+            </button>
+          )}
         </div>
       </div>
       {tags.length > 0 && (
@@ -87,9 +96,23 @@ export default function ProblemList() {
           ))}
         </div>
       )}
-      {error && <p className="err">{error}</p>}
+      {q && (
+        <p className="note">
+          Results for &ldquo;{q}&rdquo;
+        </p>
+      )}
+      {error && (
+        <div className="actions">
+          <p className="err" role="alert">
+            {error}
+          </p>
+          <button className="btn2 slim" type="button" onClick={() => setAttempt((n) => n + 1)}>
+            Try again
+          </button>
+        </div>
+      )}
       {!problems && !error && <p className="empty">Loading problems...</p>}
-      {problems && problems.length === 0 && <p className="empty">No problems match these filters.</p>}
+      {problems && problems.length === 0 && <p className="empty">{filtered ? 'No problems match these filters.' : 'No problems have been published yet.'}</p>}
       {problems && problems.length > 0 && (
         <ul className="plist">
           {problems.map((p) => (

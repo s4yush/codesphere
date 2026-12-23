@@ -44,7 +44,7 @@ func cleanHints(hints []string) []string {
 			continue
 		}
 		if len(hint) > 1000 {
-			hint = hint[:1000]
+			hint = strings.ToValidUTF8(hint[:1000], "")
 		}
 		out = append(out, hint)
 	}

@@ -14,9 +14,9 @@ mkdir -p "$BACKUP_DIR"
 umask 077
 file="$BACKUP_DIR/codesphere-$(date -u +%Y%m%dT%H%M%SZ).sql.gz"
 
-docker compose -f "$COMPOSE_FILE" exec -T db pg_dump -U "$POSTGRES_USER" -d "$POSTGRES_DB" --no-owner --clean --if-exists | gzip -9 > "$file"
-
-if [ ! -s "$file" ] || ! gzip -t "$file"; then
+if ! docker compose -f "$COMPOSE_FILE" exec -T db sh -c \
+  'PGPASSWORD="$POSTGRES_PASSWORD" pg_dump -U "$POSTGRES_USER" -d "$POSTGRES_DB" --no-owner --clean --if-exists' \
+  | gzip -9 > "$file"; then
   rm -f "$file"
   echo "backup failed" >&2
   exit 1

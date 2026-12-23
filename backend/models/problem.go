@@ -10,14 +10,14 @@ type Category struct {
 }
 
 type ProblemSummary struct {
-	ID           int64  `json:"id"`
-	Slug         string `json:"slug"`
-	Title        string `json:"title"`
-	Category     string `json:"category"`
-	CategorySlug string `json:"categorySlug"`
-	Difficulty   string `json:"difficulty"`
-	Solved       bool   `json:"solved"`
-	Bookmarked   bool   `json:"bookmarked"`
+	ID           int64    `json:"id"`
+	Slug         string   `json:"slug"`
+	Title        string   `json:"title"`
+	Category     string   `json:"category"`
+	CategorySlug string   `json:"categorySlug"`
+	Difficulty   string   `json:"difficulty"`
+	Solved       bool     `json:"solved"`
+	Bookmarked   bool     `json:"bookmarked"`
 	Tags         []string `json:"tags"`
 }
 
@@ -30,18 +30,17 @@ type TestCase struct {
 
 type ProblemDetail struct {
 	ProblemSummary
-	Statement    string     `json:"statement"`
-	InputFormat  string     `json:"inputFormat"`
-	OutputFormat string     `json:"outputFormat"`
-	Constraints  string     `json:"constraints"`
-	TimeLimitMS  int        `json:"timeLimitMs"`
-	Published    bool       `json:"published"`
-	Hint         string     `json:"hint,omitempty"`
-	Editorial    string     `json:"editorial,omitempty"`
-	HasEditorial bool       `json:"hasEditorial"`
-	Bookmarked   bool       `json:"bookmarked"`
-	Samples      []TestCase `json:"samples,omitempty"`
-	Tests        []TestCase `json:"tests,omitempty"`
+	Statement       string     `json:"statement"`
+	InputFormat     string     `json:"inputFormat"`
+	OutputFormat    string     `json:"outputFormat"`
+	Constraints     string     `json:"constraints"`
+	TimeLimitMS     int        `json:"timeLimitMs"`
+	Published       bool       `json:"published"`
+	Hints           []string   `json:"hints"`
+	Editorial       string     `json:"editorial,omitempty"`
+	EditorialLocked bool       `json:"editorialLocked"`
+	Samples         []TestCase `json:"samples,omitempty"`
+	Tests           []TestCase `json:"tests,omitempty"`
 }
 
 type AdminProblemRow struct {
@@ -72,7 +71,8 @@ type ProblemInput struct {
 	Constraints  string      `json:"constraints"`
 	TimeLimitMS  int         `json:"timeLimitMs"`
 	Published    bool        `json:"published"`
-	Hint         string      `json:"hint"`
+	Tags         []string    `json:"tags"`
+	Hints        []string    `json:"hints"`
 	Editorial    string      `json:"editorial"`
 	Tests        []TestInput `json:"tests"`
 }

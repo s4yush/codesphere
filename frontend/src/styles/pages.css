@@ -151,3 +151,9 @@ textarea.field{resize:vertical;line-height:1.5}
 .plist.simple li{grid-template-columns:minmax(0,1fr) auto}
 .th h1{margin:0}
 @container m (max-width:640px){.facts.four{grid-template-columns:repeat(2,minmax(0,1fr))}.plist li{grid-template-columns:26px minmax(0,1fr) auto auto}}
+
+.bar2 .actions .select{min-width:0}
+@media (min-width:701px){aside{overflow-y:auto}aside>*{flex:none}}
+@media (min-width:1101px) and (max-height:980px){.promo{display:none}.legal{margin-top:auto}}
+.pubbody{container:m/inline-size}
+.pb section+section{margin-top:30px}

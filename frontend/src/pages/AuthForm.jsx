@@ -33,6 +33,9 @@ export default function AuthForm({ mode }) {
     setBusy(true);
     try {
       if (register) {
+        // The server rejects sign-ups sent within 3 seconds, which autofill can beat.
+        const wait = 3300 - (Date.now() - startedAt.current);
+        if (wait > 0) await new Promise((resolve) => setTimeout(resolve, wait));
         await signUp({ username: values.username.trim(), email: values.email.trim(), password: values.password, website: values.website, startedAt: startedAt.current });
       } else {
         await login({ identifier: values.identifier.trim(), password: values.password, website: values.website, startedAt: startedAt.current });
@@ -98,7 +101,7 @@ export default function AuthForm({ mode }) {
         )}
         <p className="note">
           {register ? 'Already have an account? ' : 'New to CodeSphere? '}
-          <Link to={register ? '/login' : '/register'}>{register ? 'Log in' : 'Create an account'}</Link>
+          <Link to={register ? '/login' : '/register'} state={location.state}>{register ? 'Log in' : 'Create an account'}</Link>
         </p>
       </form>
     </PublicShell>

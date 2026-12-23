@@ -57,8 +57,9 @@ func looksAutomated(b botFields, minAge time.Duration) bool {
 	if b.StartedAt == 0 {
 		return true
 	}
+	// StartedAt comes from the visitor's clock, which can run ahead of ours.
 	age := time.Since(time.UnixMilli(b.StartedAt))
-	return age < minAge || age > 24*time.Hour
+	return (age >= 0 && age < minAge) || age.Abs() > 24*time.Hour
 }
 
 func weakPassword(password, username, email string) string {
@@ -117,8 +118,8 @@ func (h *Handler) Register(w http.ResponseWriter, r *http.Request) {
 	var u models.User
 	err = h.DB.QueryRow(r.Context(),
 		`INSERT INTO users (username, email, password_hash) VALUES ($1, $2, $3)
-		 RETURNING id, username, email, role, created_at, email_verified`,
-		in.Username, in.Email, string(hash)).Scan(&u.ID, &u.Username, &u.Email, &u.Role, &u.CreatedAt, &u.EmailVerified)
+		 RETURNING id, username, email, role, created_at, email_verified_at IS NOT NULL, profile_public`,
+		in.Username, in.Email, string(hash)).Scan(&u.ID, &u.Username, &u.Email, &u.Role, &u.CreatedAt, &u.EmailVerified, &u.ProfilePublic)
 	if pgCode(err) == "23505" {
 		utils.Error(w, http.StatusConflict, "username or email is already registered")
 		return
@@ -127,7 +128,6 @@ func (h *Handler) Register(w http.ResponseWriter, r *http.Request) {
 		serverError(w, err)
 		return
 	}
-	go h.sendVerification(u)
 	go h.sendToken(u.ID, u.Email, "verify")
 	h.startSession(w, http.StatusCreated, u)
 }
@@ -153,9 +153,9 @@ func (h *Handler) Login(w http.ResponseWriter, r *http.Request) {
 	}
 	var u models.User
 	err := h.DB.QueryRow(r.Context(),
-		`SELECT id, username, email, role, created_at, password_hash, email_verified, blocked FROM users
+		`SELECT id, username, email, role, created_at, password_hash, email_verified_at IS NOT NULL, profile_public, is_blocked FROM users
 		 WHERE lower(email) = $1 OR lower(username) = $1 LIMIT 1`,
-		identifier).Scan(&u.ID, &u.Username, &u.Email, &u.Role, &u.CreatedAt, &u.PasswordHash, &u.EmailVerified, &u.Blocked)
+		identifier).Scan(&u.ID, &u.Username, &u.Email, &u.Role, &u.CreatedAt, &u.PasswordHash, &u.EmailVerified, &u.ProfilePublic, &u.Blocked)
 	if errors.Is(err, pgx.ErrNoRows) {
 		_ = bcrypt.CompareHashAndPassword(dummyHash, []byte(in.Password))
 		h.loginFails.Hit(identifier)
@@ -188,8 +188,8 @@ func (h *Handler) Me(w http.ResponseWriter, r *http.Request) {
 	id, _ := middleware.IdentityFrom(r.Context())
 	var u models.User
 	err := h.DB.QueryRow(r.Context(),
-		`SELECT id, username, email, role, created_at, email_verified, blocked FROM users WHERE id = $1`, id.ID,
-	).Scan(&u.ID, &u.Username, &u.Email, &u.Role, &u.CreatedAt, &u.EmailVerified, &u.Blocked)
+		`SELECT id, username, email, role, created_at, email_verified_at IS NOT NULL, profile_public, is_blocked FROM users WHERE id = $1`, id.ID,
+	).Scan(&u.ID, &u.Username, &u.Email, &u.Role, &u.CreatedAt, &u.EmailVerified, &u.ProfilePublic, &u.Blocked)
 	if errors.Is(err, pgx.ErrNoRows) {
 		middleware.ClearSession(w, h.Cfg.CookieSecure)
 		utils.Error(w, http.StatusUnauthorized, "account not found")
@@ -200,11 +200,6 @@ func (h *Handler) Me(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	if u.Blocked {
-		middleware.ClearSession(w, h.Cfg.CookieSecure)
-		utils.Error(w, http.StatusForbidden, "this account is disabled")
-		return
-	}
-	if blocked {
 		middleware.ClearSession(w, h.Cfg.CookieSecure)
 		utils.Error(w, http.StatusForbidden, "this account is disabled")
 		return

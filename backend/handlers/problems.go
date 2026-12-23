@@ -49,7 +49,8 @@ func (h *Handler) ListProblems(w http.ResponseWriter, r *http.Request) {
 		 WHERE p.published
 		   AND ($2::text = '' OR c.slug = $2)
 		   AND ($3::text = '' OR p.difficulty = $3)
-		   AND ($4::text = '' OR p.title ILIKE '%' || $4 || '%')
+		   AND ($4::text = '' OR strpos(lower(p.title), lower($4)) > 0
+		        OR EXISTS (SELECT 1 FROM unnest(p.tags) AS t WHERE strpos(t, lower($4)) > 0 OR strpos(replace(t, '-', ' '), lower($4)) > 0))
 		   AND ($5::text = '' OR $5 = ANY (p.tags))
 		   AND (NOT $6::boolean OR EXISTS (SELECT 1 FROM bookmarks b2 WHERE b2.problem_id = p.id AND b2.user_id = $1))
 		 ORDER BY c.position, p.id LIMIT 500`,

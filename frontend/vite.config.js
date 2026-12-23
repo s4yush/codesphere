@@ -8,7 +8,8 @@ export default defineConfig({
     react(),
     {
       name: 'site-url',
-      transformIndexHtml: (html) => html.replaceAll('%SITE_URL%', siteUrl)
+      // Must run before Vite resolves asset URLs, which fails on the raw placeholder.
+      transformIndexHtml: { order: 'pre', handler: (html) => html.replaceAll('%SITE_URL%', siteUrl) }
     }
   ],
   build: { sourcemap: false, target: 'es2020' },

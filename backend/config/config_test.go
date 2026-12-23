@@ -24,6 +24,7 @@ func TestValidateRejects(t *testing.T) {
 	cases := map[string]func(*Config){
 		"short secret":       func(c *Config) { c.JWTSecret = "short" },
 		"placeholder secret": func(c *Config) { c.JWTSecret = "CHANGE_ME_generate_a_random_value_here" },
+		"sample secret":      func(c *Config) { c.JWTSecret = "PUT_OUTPUT_OF_openssl_rand_hex_32_HERE" },
 		"repeated secret":    func(c *Config) { c.JWTSecret = "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa" },
 		"missing database":   func(c *Config) { c.DatabaseURL = "" },
 		"placeholder db":     func(c *Config) { c.DatabaseURL = "postgres://u:CHANGE_ME_password@db/app" },

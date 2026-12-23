@@ -102,7 +102,7 @@ func SeedAdmin(ctx context.Context, pool *pgxpool.Pool, username, email, passwor
 	if err != nil {
 		return err
 	}
-	_, err = pool.Exec(ctx, `INSERT INTO users (username, email, password_hash, role)
-		VALUES ($1, lower($2), $3, 'admin') ON CONFLICT DO NOTHING`, username, email, string(hash))
+	_, err = pool.Exec(ctx, `INSERT INTO users (username, email, password_hash, role, email_verified_at)
+		VALUES ($1, lower($2), $3, 'admin', now()) ON CONFLICT DO NOTHING`, username, email, string(hash))
 	return err
 }

@@ -18,5 +18,6 @@ read -r answer
 [ "$answer" = "yes" ] || { echo "cancelled"; exit 1; }
 
 gzip -t "$1"
-gunzip -c "$1" | docker compose -f "$COMPOSE_FILE" exec -T db psql -v ON_ERROR_STOP=1 -U "$POSTGRES_USER" -d "$POSTGRES_DB"
+gunzip -c "$1" | docker compose -f "$COMPOSE_FILE" exec -T db sh -c \
+  'PGPASSWORD="$POSTGRES_PASSWORD" psql -v ON_ERROR_STOP=1 -U "$POSTGRES_USER" -d "$POSTGRES_DB"'
 echo "restore finished"

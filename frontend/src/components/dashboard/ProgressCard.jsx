@@ -36,7 +36,7 @@ export default function ProgressCard({ points, range, onRange }) {
   }, [points, width, height]);
 
   const { values, top, innerH, xy, ticks, labelIdx, peak, baseline } = geometry;
-  const active = hover ?? peak;
+  const active = hover ?? (values[peak] > 0 ? peak : null);
   const line = xy.length > 1 ? smooth(xy) : '';
   const last = xy[xy.length - 1];
 

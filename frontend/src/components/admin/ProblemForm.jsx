@@ -40,6 +40,8 @@ export default function ProblemForm({ categories, detail, onSaved, onCancel }) {
   const [form, setForm] = useState(() => (detail ? fromDetail(detail) : blank(categories)));
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState('');
+  // The form can open before the areas have loaded.
+  const category = form.category || categories[0]?.slug || '';
 
   const set = (key) => (event) => setForm((f) => ({ ...f, [key]: event.target.value }));
   const setTest = (index, patch) => setForm((f) => ({ ...f, tests: f.tests.map((t, i) => (i === index ? { ...t, ...patch } : t)) }));
@@ -51,6 +53,7 @@ export default function ProblemForm({ categories, detail, onSaved, onCancel }) {
     try {
       const body = {
         ...form,
+        category,
         timeLimitMs: Number(form.timeLimitMs),
         tags: form.tags.split(',').map((t) => t.trim()).filter(Boolean),
         hints: form.hints.split('\n').map((t) => t.trim()).filter(Boolean)
@@ -74,7 +77,7 @@ export default function ProblemForm({ categories, detail, onSaved, onCancel }) {
       <div className="grid3">
         <label className="fl2">
           Area
-          <select className="field select" value={form.category} onChange={set('category')} required>
+          <select className="field select" value={category} onChange={set('category')} required>
             {categories.map((c) => (
               <option key={c.id} value={c.slug}>
                 {c.name}

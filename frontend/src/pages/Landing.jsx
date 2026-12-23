@@ -6,7 +6,7 @@ import { useMeta } from '../hooks/useMeta';
 
 const POINTS = [
   ['Three areas', 'DSA, Language and Problem Solving, each with its own set of questions.'],
-  ['Four languages', 'Write C, C++, Java or Python in an in-browser editor.'],
+  ['Seven languages', 'Write C, C++, Java, Python, JavaScript, Go or Rust in an in-browser editor.'],
   ['Clear verdicts', 'Every submission is checked against all test cases. If it fails, you see which test and why.']
 ];
 

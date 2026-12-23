@@ -12,9 +12,9 @@ import (
 )
 
 const (
-	dateKey      = "2006-01-02"
-	seriesDays   = 14
-	trendDays    = 30
+	dateKey    = "2006-01-02"
+	seriesDays = 14
+	trendDays  = 30
 )
 
 const leaderboardCTE = `

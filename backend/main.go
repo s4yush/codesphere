@@ -14,7 +14,6 @@ import (
 	"codesphere/executor"
 	"codesphere/handlers"
 	"codesphere/mailer"
-	"codesphere/mailer"
 	"codesphere/routes"
 )
 
@@ -41,7 +40,7 @@ func main() {
 	}
 
 	runner := executor.New(cfg.RunDir, cfg.MaxRuns)
-	mail := mailer.New(cfg.SMTPHost, cfg.SMTPPort, cfg.SMTPUser, cfg.SMTPPass, cfg.MailFrom)
+	mail := mailer.New(cfg)
 	handler := handlers.New(pool, cfg, runner, mail)
 
 	server := &http.Server{

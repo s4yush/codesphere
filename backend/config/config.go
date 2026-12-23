@@ -20,12 +20,6 @@ type Config struct {
 	CookieSecure  bool
 	TrustProxy    bool
 	RequireVerify bool
-	LogEmails     bool
-	SMTPHost      string
-	SMTPPort      string
-	SMTPUser      string
-	SMTPPass      string
-	MailFrom      string
 	AdminUsername string
 	AdminEmail    string
 	AdminPassword string
@@ -36,7 +30,7 @@ type Config struct {
 	SMTPFrom      string
 }
 
-var placeholders = []string{"change-this", "change_me", "changeme", "replace-with", "your-secret", "example-secret"}
+var placeholders = []string{"change-this", "change_me", "changeme", "replace-with", "your-secret", "example-secret", "your_db_password", "put_output_of", "put_a_long"}
 
 func Load() (*Config, error) {
 	loadDotEnv(".env")
@@ -46,17 +40,11 @@ func Load() (*Config, error) {
 		DatabaseURL:   os.Getenv("DATABASE_URL"),
 		JWTSecret:     os.Getenv("JWT_SECRET"),
 		TokenTTL:      24 * time.Hour,
-		AllowedOrigin: strings.TrimRight(value("ALLOWED_ORIGIN", "https://localhost"), "/"),
+		AllowedOrigin: strings.ToLower(strings.TrimRight(value("ALLOWED_ORIGIN", "https://localhost"), "/")),
 		RunDir:        value("RUN_DIR", "/tmp/codesphere-runs"),
 		MaxRuns:       number("MAX_CONCURRENT_RUNS", 4),
 		TrustProxy:    os.Getenv("TRUST_PROXY") == "true",
 		RequireVerify: os.Getenv("REQUIRE_VERIFIED_EMAIL") == "true",
-		LogEmails:     os.Getenv("LOG_EMAILS") == "true",
-		SMTPHost:      strings.TrimSpace(os.Getenv("SMTP_HOST")),
-		SMTPPort:      strings.TrimSpace(os.Getenv("SMTP_PORT")),
-		SMTPUser:      strings.TrimSpace(os.Getenv("SMTP_USER")),
-		SMTPPass:      os.Getenv("SMTP_PASS"),
-		MailFrom:      strings.TrimSpace(os.Getenv("MAIL_FROM")),
 		AdminUsername: strings.TrimSpace(os.Getenv("ADMIN_USERNAME")),
 		AdminEmail:    strings.TrimSpace(os.Getenv("ADMIN_EMAIL")),
 		AdminPassword: os.Getenv("ADMIN_PASSWORD"),

@@ -22,6 +22,8 @@ fi
 
 if [ ! -f .env ]; then
   read -rp "Domain, for example codesphere.example.com: " DOMAIN
+  DOMAIN="${DOMAIN#*://}"
+  DOMAIN="${DOMAIN%%/*}"
   read -rp "Admin username [admin]: " ADMIN_USER
   ADMIN_USER="${ADMIN_USER:-admin}"
   read -rp "Admin email: " ADMIN_EMAIL
@@ -51,6 +53,8 @@ ENVFILE
   echo
 fi
 
+# The proxy container runs without root overrides, so its config must be world-readable.
+chmod a+r Caddyfile Caddyfile.api
 mkdir -p /tmp/codesphere-runs
 docker compose up -d --build
 docker compose ps

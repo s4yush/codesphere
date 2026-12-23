@@ -4,7 +4,7 @@ function Block({ label, text }) {
   return (
     <div className="blk">
       <small>{label}</small>
-      <pre>{text === '' ? '(empty)' : text}</pre>
+      <pre>{text || '(empty)'}</pre>
     </div>
   );
 }
@@ -16,7 +16,7 @@ function Badge({ verdict }) {
 export default function OutputPanel({ result, loading, error, idle }) {
   if (loading) {
     return (
-      <div className="out">
+      <div className="out" role="status">
         <p className="empty">Running your code...</p>
         <div className="lbar wide">
           <i />
@@ -24,7 +24,7 @@ export default function OutputPanel({ result, loading, error, idle }) {
       </div>
     );
   }
-  if (error) return <div className="out"><p className="err">{error}</p></div>;
+  if (error) return <div className="out"><p className="err" role="alert">{error}</p></div>;
   if (!result) return <div className="out"><p className="empty">{idle}</p></div>;
 
   if (result.mode === 'custom') {
