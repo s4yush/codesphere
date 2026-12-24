@@ -1,5 +1,6 @@
 import { Link } from 'react-router-dom';
 import { timeAgo } from '../../utils/format';
+import Flag from '../Flag';
 import { Icon } from '../Icons';
 import { TOPICS } from './topics';
 
@@ -19,7 +20,7 @@ export default function ThreadList({ threads, showProblem = true }) {
               {t.locked && <span className="tagchip">Locked</span>}
               <span className="tagchip">{TOPICS[t.topic]}</span>
               <span>
-                {t.author.username}, {timeAgo(t.createdAt)}
+                <Flag code={t.author.country} /> {t.author.username}, {timeAgo(t.createdAt)}
               </span>
               {showProblem && t.problem && <Link to={`/problems/${t.problem.slug}`}>{t.problem.title}</Link>}
             </p>

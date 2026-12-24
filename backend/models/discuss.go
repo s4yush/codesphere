@@ -10,6 +10,7 @@ type ProblemLink struct {
 type Author struct {
 	Username string `json:"username"`
 	Avatar   string `json:"avatar"`
+	Country  string `json:"country"`
 	Admin    bool   `json:"admin"`
 }
 

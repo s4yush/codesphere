@@ -3,6 +3,7 @@ import { Link, useParams } from 'react-router-dom';
 import { api } from '../api/client';
 import Avatar from '../components/Avatar';
 import ErrorNote from '../components/ErrorNote';
+import Flag from '../components/Flag';
 import Heatmap from '../components/Heatmap';
 import { Icon } from '../components/Icons';
 import PublicShell from '../components/PublicShell';
@@ -12,6 +13,7 @@ import { useAuth } from '../context/AuthContext';
 import { useUI } from '../context/UIContext';
 import { useLoad } from '../hooks/useLoad';
 import { useMeta } from '../hooks/useMeta';
+import { countryName } from '../utils/countries';
 import { capitalize, languageName, monthYear, timeAgo } from '../utils/format';
 
 const FEW = 8;
@@ -55,8 +57,9 @@ function Person({ profile, mine }) {
     <section className="glass panel who2">
       <Avatar name={profile.username} photo={profile.avatar} size="lg" />
       <div>
-        <h1>{profile.username}</h1>
-        <p className="note">{profile.rank ? `Rank ${profile.rank}` : 'Not ranked yet'}</p>
+        <h1>{profile.fullName || profile.username}</h1>
+        {profile.fullName && <p className="note">@{profile.username}</p>}
+        <p className="note">{profile.rank ? `Rank ${profile.rank.toLocaleString()}` : 'Not ranked yet'}</p>
       </div>
       {profile.bio && <p className="bio">{profile.bio}</p>}
       <div className="actions">
@@ -70,6 +73,25 @@ function Person({ profile, mine }) {
         </button>
       </div>
       <ul className="about">
+        {(profile.country || mine) && (
+          <li>
+            {profile.country ? (
+              <>
+                <Flag code={profile.country} plain /> {countryName(profile.country)}
+              </>
+            ) : (
+              <>
+                <Icon name="plus" />
+                <Link to="/settings">Add your country</Link>
+              </>
+            )}
+          </li>
+        )}
+        {profile.work && (
+          <li>
+            <Icon name="work" /> {profile.work}
+          </li>
+        )}
         {profile.location && (
           <li>
             <Icon name="pin" /> {profile.location}
@@ -88,6 +110,14 @@ function Person({ profile, mine }) {
             <Icon name="code" />
             <a href={`https://github.com/${profile.github}`} target="_blank" rel="nofollow ugc noopener noreferrer">
               github.com/{profile.github}
+            </a>
+          </li>
+        )}
+        {profile.linkedin && (
+          <li>
+            <Icon name="people" />
+            <a href={`https://www.linkedin.com/in/${encodeURIComponent(profile.linkedin)}`} target="_blank" rel="nofollow ugc noopener noreferrer">
+              linkedin.com/in/{profile.linkedin}
             </a>
           </li>
         )}

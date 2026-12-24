@@ -29,7 +29,7 @@
 | Mock test | Random questions and a clock. Hints, editorials and discussions stay closed until the test ends |
 | Discuss | Posts and replies with code blocks, votes, topics and search. Every question has its own discussions |
 | Progress | A streak, a calendar with a year of activity, charts by difficulty and area, a leaderboard for the week, the month and all time |
-| Accounts | Sign-up by email or with Google, a profile photo, change of username and password, log out on other devices, a public profile with languages, topics and badges |
+| Accounts | Sign-up by email or with Google, a profile photo, change of username and password, log out on other devices, a public profile with country flag, links, languages, topics and badges |
 | Everywhere | Dark and light mode, search with Ctrl + K (⌘ K on a Mac), works on phones |
 | Admin | Add, edit, import and check questions, manage areas and users, moderate discussions, see a question report and page views |
 

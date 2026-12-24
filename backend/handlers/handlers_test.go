@@ -173,6 +173,7 @@ func TestProfileText(t *testing.T) {
 	text := func(s string) *string { return &s }
 	good := []profileRequest{
 		{}, {Website: text("https://example.org/me"), Github: text("octo-cat"), Bio: text("Hi")}, {Website: text(""), Github: text("")},
+		{Country: text("IN"), Linkedin: text("ann-lee-42")}, {Country: text(""), Linkedin: text("")},
 	}
 	for _, in := range good {
 		if message := profileText(&in); message != "" {
@@ -182,10 +183,24 @@ func TestProfileText(t *testing.T) {
 	bad := []profileRequest{
 		{Website: text("javascript:alert(1)")}, {Website: text("example.org")}, {Website: text("https://user:pass@example.org")},
 		{Github: text("https://github.com/x")}, {Github: text("-x")}, {Bio: text(strings.Repeat("a", 201))}, {Location: text(strings.Repeat("a", 61))},
+		{Country: text("India")}, {Country: text("ZZ")}, {Country: text("in")}, {FullName: text(strings.Repeat("a", 61))}, {Work: text(strings.Repeat("a", 81))},
+		{Linkedin: text("https://evil.example/in/ann")}, {Linkedin: text("a b")}, {Linkedin: text("linkedin.com/in/..%2f..")},
 	}
 	for i, in := range bad {
 		if profileText(&in) == "" {
 			t.Errorf("case %d must be refused", i)
+		}
+	}
+}
+
+func TestLinkedinAddress(t *testing.T) {
+	for in, want := range map[string]string{
+		"https://www.linkedin.com/in/ann-lee-42/": "ann-lee-42", "linkedin.com/in/ann?trk=x": "ann",
+		"https://in.linkedin.com/in/jos%C3%A9": "josé", "ann_lee": "ann_lee",
+	} {
+		got := in
+		if message := profileText(&profileRequest{Linkedin: &got}); message != "" || got != want {
+			t.Errorf("%q: %q %s, want %q", in, got, message, want)
 		}
 	}
 }

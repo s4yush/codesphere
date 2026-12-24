@@ -49,6 +49,7 @@ type LeaderRow struct {
 	Rank     int    `json:"rank"`
 	Username string `json:"username"`
 	Avatar   string `json:"avatar"`
+	Country  string `json:"country"`
 	Solved   int    `json:"solved"`
 	Points   int    `json:"points"`
 }

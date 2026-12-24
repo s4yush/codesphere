@@ -3,11 +3,13 @@ import { Link } from 'react-router-dom';
 import { api } from '../api/client';
 import Avatar from '../components/Avatar';
 import ErrorNote from '../components/ErrorNote';
+import Flag from '../components/Flag';
 import { Medal } from '../components/Graphics';
 import Skeleton from '../components/Skeleton';
 import { useAuth } from '../context/AuthContext';
 import { useLoad } from '../hooks/useLoad';
 import { useMeta } from '../hooks/useMeta';
+import { countryName } from '../utils/countries';
 
 const PERIODS = [
   ['week', 'Past 7 days'],
@@ -19,7 +21,8 @@ export default function Leaderboard() {
   useMeta('Leaderboard', 'Who solved the most problems on CodeSphere this week, this month and overall.');
   const { user } = useAuth();
   const [period, setPeriod] = useState('');
-  const { data: rows, error, retry } = useLoad(() => api.leaderboard(period), [period]);
+  const [country, setCountry] = useState('');
+  const { data: rows, error, retry } = useLoad(() => api.leaderboard({ period, country }), [period, country]);
 
   return (
     <section className="glass panel">
@@ -33,10 +36,20 @@ export default function Leaderboard() {
           ))}
         </div>
       </div>
+      {user?.country && (
+        <div className="chips" role="group" aria-label="Country">
+          <button type="button" className={country ? 'sm' : 'sm on'} aria-pressed={!country} onClick={() => setCountry('')}>
+            Worldwide
+          </button>
+          <button type="button" className={country ? 'sm on' : 'sm'} aria-pressed={Boolean(country)} onClick={() => setCountry(user.country)}>
+            <Flag code={user.country} plain /> {countryName(user.country)}
+          </button>
+        </div>
+      )}
       <p className="note">An easy problem gives 10 points, a medium one 20 and a hard one 30. Each problem counts once, on the day you first solve it.</p>
       <ErrorNote message={error} onRetry={retry} />
       {!rows && !error && <Skeleton rows={6} tall label="Loading the leaderboard" />}
-      {rows?.length === 0 && <p className="empty">{period ? 'Nobody solved a new problem in this time.' : 'Nobody is ranked yet.'}</p>}
+      {rows?.length === 0 && <p className="empty">{period ? 'Nobody solved a new problem in this time.' : country ? 'Nobody from your country is ranked yet.' : 'Nobody is ranked yet.'}</p>}
       {rows?.length > 0 && (
         <div className="tablewrap">
           <table className="tbl ranks">
@@ -56,6 +69,7 @@ export default function Leaderboard() {
                     <Link className="person" to={`/u/${row.username}`}>
                       <Avatar name={row.username} photo={row.avatar} />
                       {row.username}
+                      <Flag code={row.country} />
                       {row.username === user?.username && <span className="tagchip">You</span>}
                     </Link>
                   </td>

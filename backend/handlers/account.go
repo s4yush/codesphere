@@ -45,6 +45,10 @@ type profileRequest struct {
 	Location *string `json:"location"`
 	Website  *string `json:"website"`
 	Github   *string `json:"github"`
+	Country  *string `json:"country"`
+	FullName *string `json:"fullName"`
+	Work     *string `json:"work"`
+	Linkedin *string `json:"linkedin"`
 }
 
 type passwordRequest struct {
@@ -272,8 +276,10 @@ func (h *Handler) UpdateProfile(w http.ResponseWriter, r *http.Request) {
 	}
 	u, err := scanUser(h.DB.QueryRow(r.Context(),
 		`UPDATE users SET profile_public = COALESCE($2, profile_public), bio = COALESCE($3, bio), location = COALESCE($4, location),
-		        website = COALESCE($5, website), github = COALESCE($6, github)
-		 WHERE id = $1 RETURNING `+userColumns, id.ID, in.Public, in.Bio, in.Location, in.Website, in.Github))
+		        website = COALESCE($5, website), github = COALESCE($6, github), country = COALESCE($7, country),
+		        full_name = COALESCE($8, full_name), work = COALESCE($9, work), linkedin = COALESCE($10, linkedin)
+		 WHERE id = $1 RETURNING `+userColumns, id.ID, in.Public, in.Bio, in.Location, in.Website, in.Github,
+		in.Country, in.FullName, in.Work, in.Linkedin))
 	if err != nil {
 		serverError(w, err)
 		return

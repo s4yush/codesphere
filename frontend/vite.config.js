@@ -12,6 +12,11 @@ export default defineConfig({
       transformIndexHtml: { order: 'pre', handler: (html) => html.replaceAll('%SITE_URL%', siteUrl) }
     }
   ],
-  build: { sourcemap: false, target: 'es2020' },
+  build: {
+    sourcemap: false,
+    target: 'es2020',
+    // Flags stay files of their own. Inside the code, every visitor would load all 250.
+    assetsInlineLimit: (file) => (file.includes('country-flag-icons') ? false : undefined)
+  },
   server: { port: 3000, proxy: { '/api': 'http://localhost:8080' } }
 });

@@ -207,6 +207,10 @@ type profileResponse struct {
 	Location     string         `json:"location"`
 	Website      string         `json:"website"`
 	Github       string         `json:"github"`
+	Country      string         `json:"country"`
+	FullName     string         `json:"fullName"`
+	Work         string         `json:"work"`
+	Linkedin     string         `json:"linkedin"`
 	// Available is the number of published problems per difficulty.
 	Available models.Distribution     `json:"available"`
 	Calendar  models.ActivityCalendar `json:"calendar"`
@@ -220,9 +224,10 @@ func (h *Handler) PublicProfile(w http.ResponseWriter, r *http.Request) {
 	var public bool
 	p := profileResponse{Recent: []recentSolve{}}
 	err := h.DB.QueryRow(ctx,
-		`SELECT id, username, avatar, created_at, profile_public, bio, location, website, github FROM users
+		`SELECT id, username, avatar, created_at, profile_public, bio, location, website, github, country, full_name, work, linkedin FROM users
 		 WHERE lower(username) = lower($1) AND NOT is_blocked`, r.PathValue("username"),
-	).Scan(&userID, &p.Username, &p.Avatar, &p.JoinedAt, &public, &p.Bio, &p.Location, &p.Website, &p.Github)
+	).Scan(&userID, &p.Username, &p.Avatar, &p.JoinedAt, &public, &p.Bio, &p.Location, &p.Website, &p.Github,
+		&p.Country, &p.FullName, &p.Work, &p.Linkedin)
 	if errors.Is(err, pgx.ErrNoRows) || (err == nil && !public) {
 		utils.Error(w, http.StatusNotFound, "profile not found")
 		return
@@ -263,7 +268,7 @@ func (h *Handler) PublicProfile(w http.ResponseWriter, r *http.Request) {
 	}
 	p.Badges = badgesFor(p.Solved, p.ByDifficulty["hard"], p.Streak)
 
-	ranked, err := h.rankings(ctx, 0, 100000)
+	ranked, err := h.rankings(ctx, 0, "", 100000)
 	if err != nil {
 		serverError(w, err)
 		return

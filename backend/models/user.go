@@ -16,6 +16,10 @@ type User struct {
 	Location        string    `json:"location"`
 	Website         string    `json:"website"`
 	Github          string    `json:"github"`
+	Country         string    `json:"country"`
+	FullName        string    `json:"fullName"`
+	Work            string    `json:"work"`
+	Linkedin        string    `json:"linkedin"`
 	Avatar          string    `json:"avatar"`
 	// NeedsUsername is true until someone who signed up with Google has chosen a name.
 	NeedsUsername  bool   `json:"needsUsername"`

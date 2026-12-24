@@ -1,5 +1,6 @@
 import { Link } from 'react-router-dom';
 import Avatar from '../Avatar';
+import Flag from '../Flag';
 import { Icon } from '../Icons';
 
 export default function LeaderboardCard({ leaders, me, ranked }) {
@@ -21,6 +22,7 @@ export default function LeaderboardCard({ leaders, me, ranked }) {
               <span className="num rankno">{row.rank}</span>
               <Avatar name={row.username} photo={row.avatar} size="sm" />
               <Link to={`/u/${row.username}`}>{row.username}</Link>
+              <Flag code={row.country} />
               <span className="num">{row.points.toLocaleString()} pts</span>
             </li>
           ))}

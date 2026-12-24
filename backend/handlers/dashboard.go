@@ -18,6 +18,7 @@ const (
 )
 
 // leaderboardCTE needs a number of days as $1. Only problems first solved in that time count, 0 means all of them.
+// $2 is a country code to rank only the people from there, or an empty text.
 const leaderboardCTE = `
 WITH solved AS (
 	SELECT s.user_id, s.problem_id
@@ -27,13 +28,14 @@ WITH solved AS (
 	HAVING $1 = 0 OR min(s.created_at) >= now() - make_interval(days => $1)
 ),
 scores AS (
-	SELECT u.id, u.username, u.avatar, count(*) AS solved,
+	SELECT u.id, u.username, u.avatar, u.country, count(*) AS solved,
 	       sum(CASE p.difficulty WHEN 'easy' THEN 10 WHEN 'medium' THEN 20 ELSE 30 END) AS points
 	FROM solved sv JOIN users u ON u.id = sv.user_id JOIN problems p ON p.id = sv.problem_id
+	WHERE $2::text = '' OR u.country = $2
 	GROUP BY u.id
 ),
 ranked AS (
-	SELECT id, username, avatar, solved, points, RANK() OVER (ORDER BY points DESC) AS rk FROM scores
+	SELECT id, username, avatar, country, solved, points, RANK() OVER (ORDER BY points DESC) AS rk FROM scores
 )`
 
 type rankedUser struct {
@@ -41,9 +43,9 @@ type rankedUser struct {
 	row models.LeaderRow
 }
 
-func (h *Handler) rankings(ctx context.Context, days, limit int) ([]rankedUser, error) {
+func (h *Handler) rankings(ctx context.Context, days int, country string, limit int) ([]rankedUser, error) {
 	rows, err := h.DB.Query(ctx, leaderboardCTE+`
-		SELECT id, rk, username, avatar, solved, points FROM ranked ORDER BY rk, username LIMIT $2`, days, limit)
+		SELECT id, rk, username, avatar, country, solved, points FROM ranked ORDER BY rk, username LIMIT $3`, days, country, limit)
 	if err != nil {
 		return nil, err
 	}
@@ -51,7 +53,7 @@ func (h *Handler) rankings(ctx context.Context, days, limit int) ([]rankedUser, 
 	var out []rankedUser
 	for rows.Next() {
 		var ru rankedUser
-		if err := rows.Scan(&ru.id, &ru.row.Rank, &ru.row.Username, &ru.row.Avatar, &ru.row.Solved, &ru.row.Points); err != nil {
+		if err := rows.Scan(&ru.id, &ru.row.Rank, &ru.row.Username, &ru.row.Avatar, &ru.row.Country, &ru.row.Solved, &ru.row.Points); err != nil {
 			return nil, err
 		}
 		out = append(out, ru)
@@ -61,7 +63,12 @@ func (h *Handler) rankings(ctx context.Context, days, limit int) ([]rankedUser, 
 
 func (h *Handler) Leaderboard(w http.ResponseWriter, r *http.Request) {
 	days := map[string]int{"week": 7, "month": 30}[r.URL.Query().Get("period")]
-	ranked, err := h.rankings(r.Context(), days, 100)
+	country := r.URL.Query().Get("country")
+	if country != "" && !countries[country] {
+		utils.Error(w, http.StatusBadRequest, "unknown country")
+		return
+	}
+	ranked, err := h.rankings(r.Context(), days, country, 100)
 	if err != nil {
 		serverError(w, err)
 		return
@@ -302,7 +309,7 @@ func (h *Handler) Dashboard(w http.ResponseWriter, r *http.Request) {
 	}
 	actRows.Close()
 
-	ranked, err := h.rankings(ctx, 0, 100000)
+	ranked, err := h.rankings(ctx, 0, "", 100000)
 	if err != nil {
 		serverError(w, err)
 		return

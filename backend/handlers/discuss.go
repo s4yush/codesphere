@@ -31,7 +31,7 @@ var threadOrders = map[string]string{
 	"top":    "votes DESC, t.created_at DESC",
 }
 
-const threadColumns = `t.id, t.title, t.topic, u.username, u.avatar, u.role = 'admin', p.slug, p.title,
+const threadColumns = `t.id, t.title, t.topic, u.username, u.avatar, u.country, u.role = 'admin', p.slug, p.title,
 	(SELECT count(*) FROM thread_votes v WHERE v.thread_id = t.id) AS votes,
 	EXISTS (SELECT 1 FROM thread_votes v WHERE v.thread_id = t.id AND v.user_id = $1),
 	(SELECT count(*) FROM comments c WHERE c.thread_id = t.id AND c.deleted_at IS NULL),
@@ -41,7 +41,7 @@ const threadTables = `threads t JOIN users u ON u.id = t.user_id LEFT JOIN probl
 
 func scanThread(row pgx.Row, t *models.ThreadSummary, more ...any) error {
 	var slug, title *string
-	fields := []any{&t.ID, &t.Title, &t.Topic, &t.Author.Username, &t.Author.Avatar, &t.Author.Admin, &slug, &title,
+	fields := []any{&t.ID, &t.Title, &t.Topic, &t.Author.Username, &t.Author.Avatar, &t.Author.Country, &t.Author.Admin, &slug, &title,
 		&t.Votes, &t.Voted, &t.Replies, &t.Pinned, &t.Locked, &t.CreatedAt, &t.ActiveAt}
 	if err := row.Scan(append(fields, more...)...); err != nil {
 		return err
@@ -116,7 +116,7 @@ func (h *Handler) loadThread(ctx context.Context, userID, threadID int64) (model
 		return t, err
 	}
 	rows, err := h.DB.Query(ctx,
-		`SELECT c.id, c.parent_id, u.username, u.avatar, u.role = 'admin', c.body,
+		`SELECT c.id, c.parent_id, u.username, u.avatar, u.country, u.role = 'admin', c.body,
 		        (SELECT count(*) FROM comment_votes v WHERE v.comment_id = c.id),
 		        EXISTS (SELECT 1 FROM comment_votes v WHERE v.comment_id = c.id AND v.user_id = $1),
 		        c.user_id = $1, c.deleted_at IS NOT NULL, c.created_at, c.edited_at
@@ -129,7 +129,7 @@ func (h *Handler) loadThread(ctx context.Context, userID, threadID int64) (model
 	t.Comments = []models.Comment{}
 	for rows.Next() {
 		var c models.Comment
-		if err := rows.Scan(&c.ID, &c.ParentID, &c.Author.Username, &c.Author.Avatar, &c.Author.Admin, &c.Body, &c.Votes, &c.Voted,
+		if err := rows.Scan(&c.ID, &c.ParentID, &c.Author.Username, &c.Author.Avatar, &c.Author.Country, &c.Author.Admin, &c.Body, &c.Votes, &c.Voted,
 			&c.Mine, &c.Deleted, &c.CreatedAt, &c.EditedAt); err != nil {
 			return t, err
 		}

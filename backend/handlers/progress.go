@@ -271,14 +271,47 @@ func compare(m *models.Measure, others []int) {
 	m.Bars[(m.Value-low)/width].Mine = true
 }
 
+// People often paste the whole address of their LinkedIn page. Only the name in it is kept.
+var (
+	linkedinPage = regexp.MustCompile(`^(?i:(?:https?://)?(?:[a-z]{2,3}\.)?linkedin\.com/in/)([^/?#]+)[/?#]?.*$`)
+	linkedinName = regexp.MustCompile(`^[\p{L}\p{N}_-]{3,100}$`)
+)
+
 var githubName = regexp.MustCompile(`^[A-Za-z0-9](?:[A-Za-z0-9-]{0,37}[A-Za-z0-9])?$`)
 
 // profileText cleans what a user wrote about themselves and returns why it cannot be saved.
 func profileText(in *profileRequest) string {
-	for _, field := range []*string{in.Bio, in.Location, in.Website, in.Github} {
+	for _, field := range []*string{in.Bio, in.Location, in.Website, in.Github, in.Linkedin} {
 		if field != nil {
 			*field = strings.TrimSpace(utils.Clean(*field))
 		}
+	}
+	for _, field := range []*string{in.FullName, in.Work} {
+		if field != nil {
+			*field = strings.Join(strings.Fields(utils.Clean(*field)), " ")
+		}
+	}
+	if in.FullName != nil && utf8.RuneCountInString(*in.FullName) > 60 {
+		return "the name can have at most 60 characters"
+	}
+	if in.Work != nil && utf8.RuneCountInString(*in.Work) > 80 {
+		return "the company or school can have at most 80 characters"
+	}
+	if in.Country != nil && *in.Country != "" && !countries[*in.Country] {
+		return "choose a country from the list"
+	}
+	if in.Linkedin != nil && *in.Linkedin != "" {
+		name := *in.Linkedin
+		if page := linkedinPage.FindStringSubmatch(name); page != nil {
+			name = page[1]
+		}
+		if plain, err := url.PathUnescape(name); err == nil {
+			name = plain
+		}
+		if !linkedinName.MatchString(name) {
+			return "enter the address of your LinkedIn page, such as linkedin.com/in/your-name"
+		}
+		*in.Linkedin = name
 	}
 	if in.Bio != nil && utf8.RuneCountInString(*in.Bio) > 200 {
 		return "the bio can have at most 200 characters"

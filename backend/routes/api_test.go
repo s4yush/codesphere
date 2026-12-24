@@ -645,6 +645,11 @@ func TestProfileDetails(t *testing.T) {
 	me = ann.call(200, "PUT", "/auth/profile", data{"location": "Pune"})
 	s.expect("a missing field keeps its value", fmt.Sprintf("%v/%v/%v", me["bio"], me["profilePublic"], me["location"]), "I like graphs/true/Pune")
 	ann.call(400, "PUT", "/auth/profile", data{"website": "javascript:alert(1)"})
+	ann.call(200, "PUT", "/auth/profile", data{"country": "IN", "fullName": " Ann  Lee ", "work": "City College", "linkedin": "https://linkedin.com/in/ann-lee"})
+	about := s.browser().call(200, "GET", "/users/ann", nil)
+	s.expect("about", fmt.Sprintf("%v/%v/%v/%v", about["country"], about["fullName"], about["work"], about["linkedin"]), "IN/Ann Lee/City College/ann-lee")
+	thread := ann.call(201, "POST", "/threads", data{"title": "A new thread", "body": "Hello", "topic": "general"})
+	s.expect("flag next to posts", thread["author"].(data)["country"], "IN")
 
 	s.solve("ann", "sum-of-two-numbers", "accepted", time.Now().Add(-24*time.Hour))
 	streak := ann.call(200, "GET", "/streak", nil)
@@ -682,6 +687,12 @@ func TestLeaderboardPeriods(t *testing.T) {
 	s.expect("all time", names("/leaderboard"), "[bob20 ann10]")
 	s.expect("month", names("/leaderboard?period=month"), "[bob20 ann10]")
 	s.expect("solving it again does not count", names("/leaderboard?period=week"), "[bob20]")
+	s.exec(`UPDATE users SET country = 'IN' WHERE username = 'ann'`)
+	india := s.browser().list("/leaderboard?country=IN")
+	s.expect("one country", names("/leaderboard?country=IN"), "[ann10]")
+	s.expect("rank in the country", fmt.Sprintf("%v %v", india[0]["rank"], india[0]["country"]), "1 IN")
+	s.expect("nobody from there", names("/leaderboard?country=FR"), "[]")
+	s.browser().call(400, "GET", "/leaderboard?country=India", nil)
 }
 
 func TestSubmissionSpeed(t *testing.T) {
