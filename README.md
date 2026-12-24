@@ -123,7 +123,7 @@ With them your server does not have to build the website and the API for an upda
 
 ```
 COMPOSE_FILE=docker-compose.yml:docker-compose.images.yml
-CODESPHERE_VERSION=1.0.0
+CODESPHERE_VERSION=1.0.1
 ```
 
 Then load the images and start them:

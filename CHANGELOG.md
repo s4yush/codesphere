@@ -1,6 +1,6 @@
 # Changes
 
-## 1.0.0 (2026-12-24)
+## 1.0.1 (2026-12-24)
 
 The first release: a complete website for practicing coding questions, which you can also run on your own server.
 
@@ -31,8 +31,10 @@ The first release: a complete website for practicing coding questions, which you
 ### Images
 
 ```
-ghcr.io/s4yush/codesphere-backend:1.0.0
-ghcr.io/s4yush/codesphere-frontend:1.0.0
+ghcr.io/s4yush/codesphere-backend:1.0.1
+ghcr.io/s4yush/codesphere-frontend:1.0.1
 ```
 
-How to install: [README](https://github.com/s4yush/codesphere/blob/v1.0.0/README.md#put-it-on-a-server)
+How to install: [README](https://github.com/s4yush/codesphere/blob/v1.0.1/README.md#put-it-on-a-server)
+
+The tag `v1.0.0` has no release and no images, because publishing them failed. Use 1.0.1.

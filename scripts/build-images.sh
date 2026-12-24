@@ -10,7 +10,8 @@ net="codesphere-check-$$"
 trap 'docker rm -f "$net-db" "$net-api" "$net-web" > /dev/null 2>&1 || true; docker network rm "$net" > /dev/null 2>&1 || true' EXIT
 
 build() {
-  docker build "./$1" -t "$prefix-$1:$version" "${@:3}" \
+  # GitHub Packages refuses the first push of an image that has an attestation next to it.
+  docker build "./$1" -t "$prefix-$1:$version" "${@:3}" --provenance=false --sbom=false \
     --label "org.opencontainers.image.source=https://github.com/s4yush/codesphere" \
     --label "org.opencontainers.image.version=$version" \
     --label "org.opencontainers.image.description=$2"

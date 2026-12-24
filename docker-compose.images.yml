@@ -1,7 +1,7 @@
 # Uses the finished images from GitHub Packages, so the server does not have to build the site itself.
 # Put these lines into .env, then run: docker compose pull backend frontend && docker compose up -d
 #   COMPOSE_FILE=docker-compose.yml:docker-compose.images.yml
-#   CODESPHERE_VERSION=1.0.0
+#   CODESPHERE_VERSION=1.0.1
 services:
   backend:
     image: ghcr.io/s4yush/codesphere-backend:${CODESPHERE_VERSION:-latest}
