@@ -39,6 +39,14 @@ docker compose up -d --build
 
 Database changes run by themselves at the start. Make a backup first.
 
+If your server uses the [finished images](../README.md#releases-and-packages), change `CODESPHERE_VERSION` in `.env` to the new version and run this instead:
+
+```
+git pull
+docker compose pull backend frontend
+docker compose up -d
+```
+
 ## Logs
 
 ```

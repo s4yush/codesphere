@@ -4,6 +4,8 @@ on:
   push:
     branches: [main]
   pull_request:
+  # The release runs the same checks.
+  workflow_call:
 
 permissions:
   contents: read
@@ -55,7 +57,15 @@ jobs:
         env:
           VITE_SITE_URL: https://www.example.org
 
+  images:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - run: scripts/build-images.sh check
+
   secrets:
+    # The commit of a tag was already checked when it was pushed.
+    if: github.ref_type != 'tag'
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4

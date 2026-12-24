@@ -38,6 +38,7 @@ Google sign-in, Cloudflare and email are optional. The [README](../README.md#set
 | Status | `docker compose ps` |
 | Logs | `docker compose logs -f backend` |
 | Update the code | `git pull && docker compose up -d --build` |
+| Update with [finished images](../README.md#releases-and-packages) | `git pull`, set `CODESPHERE_VERSION` in `.env`, then `docker compose pull backend frontend && docker compose up -d` |
 | Use changed settings | `docker compose up -d` |
 | Restart | `docker compose restart` |
 | Backup | `scripts/backup.sh`, then add the cron line from [OPERATIONS.md](OPERATIONS.md) |

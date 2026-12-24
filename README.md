@@ -7,10 +7,18 @@
 <p align="center"><b><a href="https://31-187-64-179.sslip.io">Open the live website</a></b></p>
 <p align="center">
   <a href="https://31-187-64-179.sslip.io"><img src="https://img.shields.io/website?url=https%3A%2F%2F31-187-64-179.sslip.io&label=website&up_message=live" alt="Website status"></a>
+  <a href="https://github.com/s4yush/codesphere/releases/latest"><img src="https://img.shields.io/github/v/release/s4yush/codesphere?label=release" alt="Latest release"></a>
   <a href="https://github.com/s4yush/codesphere/actions/workflows/ci.yml"><img src="https://github.com/s4yush/codesphere/actions/workflows/ci.yml/badge.svg?branch=main" alt="Result of the automatic checks"></a>
 </p>
+<p align="center">
+  <a href="#what-it-can-do">Features</a> ·
+  <a href="#pictures">Pictures</a> ·
+  <a href="#put-it-on-a-server">Install</a> ·
+  <a href="#releases-and-packages">Releases and packages</a> ·
+  <a href="#work-on-the-code">Work on the code</a>
+</p>
 
-![A solved question with the editor, the test results and a speed comparison](docs/images/problem.jpg)
+![A solved question with the editor, the runtime, the memory and a comparison with other solutions](docs/images/problem.jpg)
 
 ## Try it
 
@@ -23,13 +31,16 @@
 | Part | What you get |
 | --- | --- |
 | Questions | Areas, difficulty, tags, filters, saved questions, hints, an editorial that opens after solving, a question of the day |
-| Editor | Panels you can resize or open in full screen, runs on the samples or on your own input, submits against every test, shows how fast you were compared with others |
+| Editor | Panels you can resize or open in full screen, runs on the samples or on your own input, submits against every test |
+| Runtime and memory | Both are measured inside the container. A chart shows how many other solutions in the same language yours beats |
 | Your work | Code that saves itself, earlier versions of it, all your submissions, private notes on every question, a stopwatch |
 | Roadmap | 13 topics from first programs to number theory. A question joins a topic through its tags |
 | Mock test | Random questions and a clock. Hints, editorials and discussions stay closed until the test ends |
 | Discuss | Posts and replies with code blocks, votes, topics and search. Every question has its own discussions |
-| Progress | A streak, a calendar with a year of activity, charts by difficulty and area, a leaderboard for the week, the month and all time |
-| Accounts | Sign-up by email or with Google, a profile photo, change of username and password, log out on other devices, a public profile with country flag, links, languages, topics and badges |
+| Progress | A streak, a calendar with a year of activity, charts by difficulty and area |
+| Leaderboard | For the week, the month and all time, worldwide or for one country |
+| Accounts | Sign-up by email or with Google, a username of your choice, a profile photo, change of username and password, log out on other devices |
+| Profile | Name, country flag, company or school, links, languages, topics, badges and a year of activity |
 | Everywhere | Dark and light mode, search with Ctrl + K (⌘ K on a Mac), works on phones |
 | Admin | Add, edit, import and check questions, manage areas and users, moderate discussions, see a question report and page views |
 
@@ -45,9 +56,11 @@ They show example data.
 | --- | --- |
 | ![A running mock test](docs/images/mock.jpg) | ![List of discussions with votes and replies](docs/images/discuss.jpg) |
 
-| First page | Profile in light mode |
+| Leaderboard | Profile in light mode |
 | --- | --- |
-| ![First page with a turning globe made of code](docs/images/landing.jpg) | ![Public profile with a year of activity](docs/images/profile.jpg) |
+| ![Leaderboard with medals and country flags](docs/images/leaderboard.jpg) | ![Public profile with a country flag, badges and a year of activity](docs/images/profile.jpg) |
+
+![First page with a turning globe made of code](docs/images/landing.jpg)
 
 ![First page, dashboard and a question on a phone](docs/images/phone.jpg)
 
@@ -78,7 +91,7 @@ Submitted code runs in a new container each time: no network, a read-only file s
 | `backend/database/migrations/` | Database changes. They run by themselves at every start |
 | `frontend/` | React and Vite |
 | `sandbox/` | One Docker image per language |
-| `scripts/` | Server setup, backup, restore, security check |
+| `scripts/` | Server setup, backup, restore, security check, building the images |
 | `docs/` | Longer guides |
 
 ## Put it on a server
@@ -91,11 +104,36 @@ cd codesphere
 sudo bash scripts/setup-vps.sh
 ```
 
-The script installs Docker, opens the ports 22, 80 and 443, asks for your domain, a name and an email address for the admin, creates random passwords, and starts everything. It prints the admin password once, so save it. The first build takes 10 to 20 minutes. Then open `https://YOUR_DOMAIN`; the HTTPS certificate comes by itself.
+The script installs Docker, opens the ports 22, 80 and 443, asks for your domain, a name and an email address for the admin, creates random passwords, and starts everything. It prints the admin password once, so save it. The first build takes 10 to 20 minutes. Then open `https://YOUR_DOMAIN`; the HTTPS certificate comes by itself. A new site starts with 4 example questions, and [Add questions](#add-questions) shows how to add more.
 
 - Step by step, with fixes for common problems: [docs/VPS.md](docs/VPS.md)
 - Frontend on Vercel, backend on a server: [docs/DEPLOY-VERCEL.md](docs/DEPLOY-VERCEL.md)
 - Backups, email, updates and logs: [docs/OPERATIONS.md](docs/OPERATIONS.md)
+
+## Releases and packages
+
+[Releases](https://github.com/s4yush/codesphere/releases) lists the versions and what changed in each. Every release comes with two finished images for `linux/amd64`:
+
+| Image | Contents |
+| --- | --- |
+| [`ghcr.io/s4yush/codesphere-backend`](https://github.com/s4yush/codesphere/pkgs/container/codesphere-backend) | The Go API |
+| [`ghcr.io/s4yush/codesphere-frontend`](https://github.com/s4yush/codesphere/pkgs/container/codesphere-frontend) | nginx with the React build, for any domain |
+
+With them your server does not have to build the website and the API for an update. After the setup, add these two lines to `.env`:
+
+```
+COMPOSE_FILE=docker-compose.yml:docker-compose.images.yml
+CODESPHERE_VERSION=1.0.0
+```
+
+Then load the images and start them:
+
+```
+docker compose pull backend frontend
+docker compose up -d
+```
+
+For a later version, run `git pull`, change `CODESPHERE_VERSION` and repeat both commands. The small images for the seven languages are still built on your server.
 
 ## Settings
 
@@ -107,6 +145,7 @@ All settings are in the file `.env`. After a change run `docker compose up -d`.
 | `POSTGRES_USER`, `POSTGRES_PASSWORD`, `POSTGRES_DB` | yes | Database. Use only letters and numbers in the password |
 | `JWT_SECRET` | yes | Signs the login cookies. Make one with `openssl rand -hex 32` |
 | `ADMIN_USERNAME`, `ADMIN_EMAIL`, `ADMIN_PASSWORD` | yes | First admin account. The password needs 12 or more characters |
+| `COMPOSE_FILE`, `CODESPHERE_VERSION` | no | Use the finished images of a version, see [Releases and packages](#releases-and-packages) |
 | `MAX_CONCURRENT_RUNS` | no | How many programs may run at the same time. One per CPU is a good value |
 | `SMTP_HOST`, `SMTP_PORT`, `SMTP_USER`, `SMTP_PASSWORD`, `SMTP_FROM` | no | Mail server for password reset and email confirmation |
 | `GOOGLE_CLIENT_ID`, `GOOGLE_CLIENT_SECRET` | no | Turns on "Continue with Google" |
@@ -187,7 +226,16 @@ The API tests need a PostgreSQL user that may create databases. Without this set
 TEST_DATABASE_URL='postgres://postgres:PASSWORD@localhost:5432/postgres?sslmode=disable' go test ./...
 ```
 
-GitHub runs all of them on every push, together with a build of the frontend and scans for known security holes and leaked secrets.
+GitHub runs all of them on every push, together with a build of the frontend and scans for known security holes and leaked secrets. It also builds both images and starts them once.
+
+**Make a release.** Add a section such as `## 1.1.0 (2027-01-31)` to [CHANGELOG.md](CHANGELOG.md), push it, then push a tag with the same number:
+
+```
+git tag v1.1.0
+git push origin v1.1.0
+```
+
+GitHub runs all checks, publishes the images and writes the release from that section.
 
 ## Security
 
