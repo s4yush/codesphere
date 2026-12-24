@@ -7,7 +7,7 @@ import Skeleton from '../components/Skeleton';
 import { useUI } from '../context/UIContext';
 import { useLoad } from '../hooks/useLoad';
 import { useMeta } from '../hooks/useMeta';
-import { VERDICTS, capitalize, languageName, timeAgo } from '../utils/format';
+import { VERDICTS, capitalize, languageName, timeAgo, usage } from '../utils/format';
 
 export default function Submissions() {
   useMeta('Submissions');
@@ -102,7 +102,7 @@ export default function Submissions() {
                     <td className="opt mid num">
                       {s.passed}/{s.total}
                     </td>
-                    <td className="opt mid num">{s.runtimeMs} ms</td>
+                    <td className="opt mid num">{usage(s)}</td>
                     <td className="opt">{timeAgo(s.createdAt)}</td>
                     <td className="ac">
                       <button type="button" className="btn2 slim" aria-expanded={open?.id === s.id} onClick={() => toggle(s)}>

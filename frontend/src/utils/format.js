@@ -17,6 +17,10 @@ export function timeAgo(iso) {
 export const monthYear = (iso) =>
   new Date(iso).toLocaleDateString(undefined, { month: 'short', year: 'numeric' });
 
+export const megabytes = (kb) => `${(kb / 1024).toFixed(1)} MB`;
+
+export const usage = ({ runtimeMs, memoryKb }) => (memoryKb > 0 ? `${runtimeMs} ms, ${megabytes(memoryKb)}` : `${runtimeMs} ms`);
+
 const two = (n) => String(n).padStart(2, '0');
 
 export function clock(seconds) {

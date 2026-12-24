@@ -106,6 +106,7 @@ type submissionDetail struct {
 	Passed       int       `json:"passed"`
 	Total        int       `json:"total"`
 	RuntimeMS    int       `json:"runtimeMs"`
+	MemoryKB     int       `json:"memoryKb"`
 	Error        string    `json:"error"`
 	Code         string    `json:"code"`
 	CreatedAt    time.Time `json:"createdAt"`
@@ -120,10 +121,10 @@ func (h *Handler) SubmissionDetail(w http.ResponseWriter, r *http.Request) {
 	}
 	var d submissionDetail
 	err = h.DB.QueryRow(r.Context(),
-		`SELECT s.id, p.slug, p.title, s.language, s.verdict, s.passed, s.total, s.runtime_ms, s.error, s.code, s.created_at
+		`SELECT s.id, p.slug, p.title, s.language, s.verdict, s.passed, s.total, s.runtime_ms, s.memory_kb, s.error, s.code, s.created_at
 		 FROM submissions s JOIN problems p ON p.id = s.problem_id
 		 WHERE s.id = $1 AND s.user_id = $2`, id, identity.ID,
-	).Scan(&d.ID, &d.ProblemSlug, &d.ProblemTitle, &d.Language, &d.Verdict, &d.Passed, &d.Total, &d.RuntimeMS, &d.Error, &d.Code, &d.CreatedAt)
+	).Scan(&d.ID, &d.ProblemSlug, &d.ProblemTitle, &d.Language, &d.Verdict, &d.Passed, &d.Total, &d.RuntimeMS, &d.MemoryKB, &d.Error, &d.Code, &d.CreatedAt)
 	if errors.Is(err, pgx.ErrNoRows) {
 		utils.Error(w, http.StatusNotFound, "submission not found")
 		return

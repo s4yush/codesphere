@@ -124,7 +124,7 @@ function Demo() {
 
 const FEATURES = [
   ['code', 'A full workspace', 'Resize the panels, go full screen, keep private notes and go back to any earlier version of your code.'],
-  ['bolt', 'Results you can use', 'See the exact test that failed, your output next to the expected one, and how your speed compares with others.'],
+  ['bolt', 'Results you can use', 'See the exact test that failed, your output next to the expected one, and how your time and memory compare with others.'],
   ['roadmap', 'A roadmap to follow', 'Topics in an order where each one builds on the ones before it.'],
   ['clock', 'Mock tests', 'Random questions against the clock, with hints hidden, like a real interview round.'],
   ['discuss', 'Discussions', 'Ask about a problem, compare solutions and vote for the clearest answer.'],

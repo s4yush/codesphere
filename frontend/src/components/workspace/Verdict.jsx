@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
-import { VERDICTS } from '../../utils/format';
+import { VERDICTS, usage } from '../../utils/format';
 import { Icon } from '../Icons';
 import SpeedCard from './SpeedCard';
 
@@ -69,7 +69,7 @@ export default function Verdict({ result, busy, error, next, onShare }) {
       <div className="result">
         <div className="vhead">
           <h2 className={fine ? 'ok' : 'err'}>{fine ? 'Finished' : VERDICTS[custom.verdict] || custom.verdict}</h2>
-          <span className="num">{custom.runtimeMs} ms</span>
+          <span className="num">{usage(custom)}</span>
         </div>
         {custom.stdout !== '' && <Block label="Output" text={custom.stdout} />}
         {custom.stderr !== '' && <Block label="Error" text={custom.stderr} />}
@@ -89,7 +89,7 @@ export default function Verdict({ result, busy, error, next, onShare }) {
         <span>
           {report.passed} of {report.total} tests passed
         </span>
-        <span className="num">{report.runtimeMs} ms</span>
+        {!(good && submitted) && <span className="num">{usage(report)}</span>}
       </div>
       {good && submitted && (
         <>

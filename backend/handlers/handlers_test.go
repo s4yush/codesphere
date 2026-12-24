@@ -135,16 +135,16 @@ func TestLongestStreak(t *testing.T) {
 	}
 }
 
-func TestCompareSpeed(t *testing.T) {
-	alone := models.Speed{RuntimeMS: 40}
-	compareSpeed(&alone, nil)
-	if alone.FasterThan != nil || len(alone.Bars) != 0 {
+func TestCompare(t *testing.T) {
+	alone := models.Measure{Value: 40}
+	compare(&alone, nil)
+	if alone.Beats != nil || len(alone.Bars) != 0 {
 		t.Errorf("nobody to compare with: %+v", alone)
 	}
-	s := models.Speed{RuntimeMS: 50}
-	compareSpeed(&s, []int{10, 50, 90, 1500})
-	if *s.FasterThan != 50 {
-		t.Errorf("faster than %d%%, want 50%%", *s.FasterThan)
+	s := models.Measure{Value: 50}
+	compare(&s, []int{10, 50, 90, 1500})
+	if *s.Beats != 50 || s.Best {
+		t.Errorf("beats %d%%, want 50%%", *s.Beats)
 	}
 	people, mine := 0, 0
 	for _, bar := range s.Bars {
@@ -156,9 +156,15 @@ func TestCompareSpeed(t *testing.T) {
 	if people != 4 || mine != 1 || len(s.Bars) > 12 {
 		t.Errorf("bars: %+v", s.Bars)
 	}
-	same := models.Speed{RuntimeMS: 5}
-	compareSpeed(&same, []int{5, 5})
-	if *same.FasterThan != 0 || len(same.Bars) != 1 {
+	before := 4
+	again := models.Measure{Value: 5, Previous: &before}
+	compare(&again, []int{9})
+	if *again.Beats != 100 || again.Best {
+		t.Errorf("slower than before: %+v", again)
+	}
+	same := models.Measure{Value: 5}
+	compare(&same, []int{5, 5})
+	if *same.Beats != 0 || !same.Best || len(same.Bars) != 1 {
 		t.Errorf("equal times: %+v", same)
 	}
 }

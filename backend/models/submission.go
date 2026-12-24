@@ -12,6 +12,7 @@ type Submission struct {
 	Passed       int       `json:"passed"`
 	Total        int       `json:"total"`
 	RuntimeMS    int       `json:"runtimeMs"`
+	MemoryKB     int       `json:"memoryKb"`
 	CreatedAt    time.Time `json:"createdAt"`
 }
 

@@ -71,7 +71,15 @@
 .pulse i:nth-child(3){animation-delay:.32s}
 @keyframes beat{0%,70%,100%{opacity:.25;transform:scale(.8)}35%{opacity:1;transform:none}}
 .speed{display:grid;gap:10px;max-width:560px}
-.speed p b{font-size:17px}
+.measures{display:grid;grid-template-columns:repeat(auto-fit,minmax(190px,1fr));gap:10px}
+.measures button{display:grid;gap:8px;text-align:left;padding:12px 14px;border-radius:10px;border:1px solid var(--line);background:var(--inset);color:var(--mute);font-size:13px}
+.measures button:hover{border-color:var(--line2)}
+.measures button.on{border-color:var(--accent);background:var(--soft)}
+.measures button>span{display:flex;align-items:center;gap:4px 12px;flex-wrap:wrap}
+.measures button>span:first-child{gap:7px}
+.measures svg.i{width:15px;height:15px}
+.measures b{color:var(--text);font-weight:600}
+.measures button>span>b{font-size:20px}
 .speedbars{position:relative;display:flex;gap:2px;height:92px;border-bottom:1px solid var(--line2)}
 .speedbars span{flex:1;max-width:44px;display:flex;align-items:flex-end}
 .speedbars i{display:block;width:100%;border-radius:4px 4px 0 0;background:var(--line2)}

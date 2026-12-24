@@ -1,7 +1,7 @@
 import { useState } from 'react';
 import { api } from '../../api/client';
 import { useLoad } from '../../hooks/useLoad';
-import { VERDICTS, languageName, timeAgo } from '../../utils/format';
+import { VERDICTS, languageName, timeAgo, usage } from '../../utils/format';
 import CodeBlock from '../CodeBlock';
 import ErrorNote from '../ErrorNote';
 import Skeleton from '../Skeleton';
@@ -36,7 +36,7 @@ export default function ProblemSubmissions({ slug, onUse }) {
             <button type="button" aria-expanded={open?.id === s.id} onClick={() => toggle(s)}>
               <b className={s.verdict === 'accepted' ? 'ok' : 'err'}>{VERDICTS[s.verdict] || s.verdict}</b>
               <span className="tagchip">{languageName(s.language)}</span>
-              <span className="num">{s.runtimeMs} ms</span>
+              <span className="num">{usage(s)}</span>
               <time dateTime={s.createdAt}>{timeAgo(s.createdAt)}</time>
             </button>
             {open?.id === s.id && (

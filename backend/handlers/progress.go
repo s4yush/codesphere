@@ -187,8 +187,8 @@ func (h *Handler) SaveNote(w http.ResponseWriter, r *http.Request) {
 	utils.JSON(w, http.StatusOK, note)
 }
 
-// SubmissionSpeed compares an accepted answer with the fastest accepted answer of every other
-// person who solved the problem in the same language.
+// SubmissionSpeed compares an accepted answer with the best accepted answers of every other
+// person who solved the problem in the same language, and with the person's own earlier ones.
 func (h *Handler) SubmissionSpeed(w http.ResponseWriter, r *http.Request) {
 	identity, _ := middleware.IdentityFrom(r.Context())
 	id, err := strconv.ParseInt(r.PathValue("id"), 10, 64)
@@ -199,8 +199,8 @@ func (h *Handler) SubmissionSpeed(w http.ResponseWriter, r *http.Request) {
 	var problemID int64
 	var speed models.Speed
 	err = h.DB.QueryRow(r.Context(),
-		`SELECT problem_id, language, runtime_ms FROM submissions WHERE id = $1 AND user_id = $2 AND verdict = 'accepted'`,
-		id, identity.ID).Scan(&problemID, &speed.Language, &speed.RuntimeMS)
+		`SELECT problem_id, language, runtime_ms, memory_kb FROM submissions WHERE id = $1 AND user_id = $2 AND verdict = 'accepted'`,
+		id, identity.ID).Scan(&problemID, &speed.Language, &speed.Runtime.Value, &speed.Memory.Value)
 	if errors.Is(err, pgx.ErrNoRows) {
 		utils.Error(w, http.StatusNotFound, "submission not found")
 		return
@@ -209,48 +209,66 @@ func (h *Handler) SubmissionSpeed(w http.ResponseWriter, r *http.Request) {
 		serverError(w, err)
 		return
 	}
-	rows, err := h.DB.Query(r.Context(),
-		`SELECT min(runtime_ms) FROM submissions
-		 WHERE problem_id = $1 AND language = $2 AND verdict = 'accepted' AND user_id <> $3 GROUP BY user_id`,
-		problemID, speed.Language, identity.ID)
-	if err != nil {
-		serverError(w, err)
-		return
+	var times, memory []int
+	if speed.Memory.Value > 0 {
+		rows, err := h.DB.Query(r.Context(),
+			`SELECT user_id, min(runtime_ms), min(memory_kb) FROM submissions
+			 WHERE problem_id = $1 AND language = $2 AND verdict = 'accepted' AND memory_kb > 0
+			   AND (user_id <> $3 OR id < $4) GROUP BY user_id`,
+			problemID, speed.Language, identity.ID, id)
+		if err != nil {
+			serverError(w, err)
+			return
+		}
+		defer rows.Close()
+		for rows.Next() {
+			var person int64
+			var ms, kb int
+			if err := rows.Scan(&person, &ms, &kb); err != nil {
+				serverError(w, err)
+				return
+			}
+			if person == identity.ID {
+				speed.Runtime.Previous, speed.Memory.Previous = &ms, &kb
+				continue
+			}
+			times, memory = append(times, ms), append(memory, kb)
+		}
+		if err := rows.Err(); err != nil {
+			serverError(w, err)
+			return
+		}
 	}
-	others, err := pgx.CollectRows(rows, pgx.RowTo[int])
-	if err != nil {
-		serverError(w, err)
-		return
-	}
-	compareSpeed(&speed, others)
+	speed.People = len(times)
+	compare(&speed.Runtime, times)
+	compare(&speed.Memory, memory)
 	utils.JSON(w, http.StatusOK, speed)
 }
 
-// compareSpeed fills in the share of slower people and up to 12 bars for a chart.
-func compareSpeed(s *models.Speed, others []int) {
-	s.People = len(others)
-	s.Bars = []models.SpeedBar{}
+// compare fills in the share of people who needed more and up to 12 bars for a chart.
+func compare(m *models.Measure, others []int) {
+	m.Bars = []models.SpeedBar{}
 	if len(others) == 0 {
 		return
 	}
-	low, high, slower := s.RuntimeMS, s.RuntimeMS, 0
-	for _, ms := range others {
-		low, high = min(low, ms), max(high, ms)
-		if ms > s.RuntimeMS {
-			slower++
+	low, high, beaten := m.Value, m.Value, 0
+	for _, n := range others {
+		low, high = min(low, n), max(high, n)
+		if n > m.Value {
+			beaten++
 		}
 	}
-	percent := int(math.Round(float64(slower) / float64(len(others)) * 100))
-	s.FasterThan = &percent
+	percent := int(math.Round(float64(beaten) / float64(len(others)) * 100))
+	m.Beats, m.Best = &percent, low == m.Value && (m.Previous == nil || *m.Previous >= m.Value)
 
 	width := max(1, (high-low)/12+1)
 	for from := low; from <= high; from += width {
-		s.Bars = append(s.Bars, models.SpeedBar{From: from, To: from + width - 1})
+		m.Bars = append(m.Bars, models.SpeedBar{From: from, To: from + width - 1})
 	}
-	for _, ms := range others {
-		s.Bars[(ms-low)/width].People++
+	for _, n := range others {
+		m.Bars[(n-low)/width].People++
 	}
-	s.Bars[(s.RuntimeMS-low)/width].Mine = true
+	m.Bars[(m.Value-low)/width].Mine = true
 }
 
 var githubName = regexp.MustCompile(`^[A-Za-z0-9](?:[A-Za-z0-9-]{0,37}[A-Za-z0-9])?$`)

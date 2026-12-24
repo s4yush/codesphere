@@ -691,8 +691,8 @@ func TestSubmissionSpeed(t *testing.T) {
 	add := func(name string, ms int, verdict string) string {
 		var id int64
 		err := s.db.QueryRow(context.Background(),
-			`INSERT INTO submissions (user_id, problem_id, language, code, verdict, runtime_ms)
-			 SELECT u.id, p.id, 'python', 'x', $2, $3 FROM users u, problems p
+			`INSERT INTO submissions (user_id, problem_id, language, code, verdict, runtime_ms, memory_kb)
+			 SELECT u.id, p.id, 'python', 'x', $2, $3, $3 * 100 FROM users u, problems p
 			 WHERE u.username = $1 AND p.slug = 'sum-of-two-numbers' RETURNING id`, name, verdict, ms).Scan(&id)
 		if err != nil {
 			t.Fatal(err)
@@ -700,14 +700,23 @@ func TestSubmissionSpeed(t *testing.T) {
 		return fmt.Sprintf("/submissions/%d/speed", id)
 	}
 	mine := add("ann", 50, "accepted")
-	s.expect("nobody else", ann.call(200, "GET", mine, nil)["fasterThan"], nil)
+	first := ann.call(200, "GET", mine, nil)["runtime"].(data)
+	s.expect("nobody else", first["beats"], nil)
+	s.expect("no earlier answer", first["previous"], nil)
 	add("bob", 90, "accepted")
 	add("bob", 80, "accepted")
 	add("cat", 20, "accepted")
 	add("cat", 1, "wrong_answer")
 	speed := ann.call(200, "GET", mine, nil)
 	s.expect("people", speed["people"], 2)
-	s.expect("faster than", speed["fasterThan"], 50)
+	s.expect("beats", speed["runtime"].(data)["beats"], 50)
+	s.expect("memory", speed["memory"].(data)["value"], 5000)
+	better := ann.call(200, "GET", add("ann", 10, "accepted"), nil)
+	s.expect("fastest", better["runtime"].(data)["best"], true)
+	s.expect("own earlier answer", better["runtime"].(data)["previous"], 50)
+	s.expect("later answers do not count as earlier", ann.call(200, "GET", mine, nil)["runtime"].(data)["previous"], nil)
+	s.exec(`UPDATE submissions SET memory_kb = 0 WHERE user_id <> (SELECT id FROM users WHERE username = 'ann')`)
+	s.expect("old answers are not compared", ann.call(200, "GET", mine, nil)["people"], 0)
 	bob.call(404, "GET", mine, nil)
 	ann.call(404, "GET", add("ann", 5, "wrong_answer"), nil)
 }

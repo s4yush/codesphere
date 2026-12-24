@@ -180,9 +180,9 @@ func (h *Handler) Submit(w http.ResponseWriter, r *http.Request) {
 
 	var submissionID int64
 	err = h.DB.QueryRow(r.Context(),
-		`INSERT INTO submissions (user_id, problem_id, language, code, verdict, passed, total, runtime_ms, error, created_at)
-		 VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10) RETURNING id`,
-		id.ID, p.ID, in.Language, in.Code, report.Verdict, report.Passed, report.Total, report.RuntimeMS, report.Error, received,
+		`INSERT INTO submissions (user_id, problem_id, language, code, verdict, passed, total, runtime_ms, memory_kb, error, created_at)
+		 VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11) RETURNING id`,
+		id.ID, p.ID, in.Language, in.Code, report.Verdict, report.Passed, report.Total, report.RuntimeMS, report.MemoryKB, report.Error, received,
 	).Scan(&submissionID)
 	if err != nil {
 		serverError(w, err)
@@ -198,7 +198,7 @@ func (h *Handler) MySubmissions(w http.ResponseWriter, r *http.Request) {
 		limit = 50
 	}
 	rows, err := h.DB.Query(r.Context(),
-		`SELECT s.id, p.slug, p.title, p.difficulty, s.language, s.verdict, s.passed, s.total, s.runtime_ms, s.created_at
+		`SELECT s.id, p.slug, p.title, p.difficulty, s.language, s.verdict, s.passed, s.total, s.runtime_ms, s.memory_kb, s.created_at
 		 FROM submissions s JOIN problems p ON p.id = s.problem_id
 		 WHERE s.user_id = $1 AND ($2::text = '' OR p.slug = $2)
 		 ORDER BY s.created_at DESC LIMIT $3`, id.ID, r.URL.Query().Get("problem"), limit)
@@ -210,7 +210,7 @@ func (h *Handler) MySubmissions(w http.ResponseWriter, r *http.Request) {
 	out := []models.Submission{}
 	for rows.Next() {
 		var s models.Submission
-		if err := rows.Scan(&s.ID, &s.ProblemSlug, &s.ProblemTitle, &s.Difficulty, &s.Language, &s.Verdict, &s.Passed, &s.Total, &s.RuntimeMS, &s.CreatedAt); err != nil {
+		if err := rows.Scan(&s.ID, &s.ProblemSlug, &s.ProblemTitle, &s.Difficulty, &s.Language, &s.Verdict, &s.Passed, &s.Total, &s.RuntimeMS, &s.MemoryKB, &s.CreatedAt); err != nil {
 			serverError(w, err)
 			return
 		}

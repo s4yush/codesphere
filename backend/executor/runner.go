@@ -10,6 +10,7 @@ import (
 	"os"
 	"os/exec"
 	"path/filepath"
+	"strconv"
 	"strings"
 	"time"
 )
@@ -24,9 +25,17 @@ const (
 
 	outputLimit    = 64 * 1024
 	errorLimit     = 2000
+	tailBytes      = 256
 	startupSlackMS = 1500
 	compileTimeout = 25 * time.Second
 	maxFileBytes   = 64 << 20
+
+	// Runs the program and then reports what its container used, from the kernel's own counters:
+	// processor time before and after in microseconds, and the most memory in bytes.
+	// Starting the container is not part of it.
+	measure = `c=/sys/fs/cgroup; read _ a 2>/dev/null <$c/cpu.stat; "$@"; code=$?
+read _ b 2>/dev/null <$c/cpu.stat; read m 2>/dev/null <$c/memory.peak
+printf '\n%s %s %s %s\n' "$0" "$a" "$b" "$m" >&2; exit $code`
 )
 
 var (
@@ -54,6 +63,7 @@ type CaseResult struct {
 	Actual    string `json:"actual,omitempty"`
 	Stderr    string `json:"stderr,omitempty"`
 	RuntimeMS int    `json:"runtimeMs"`
+	MemoryKB  int    `json:"memoryKb"`
 }
 
 type Report struct {
@@ -61,6 +71,7 @@ type Report struct {
 	Passed    int          `json:"passed"`
 	Total     int          `json:"total"`
 	RuntimeMS int          `json:"runtimeMs"`
+	MemoryKB  int          `json:"memoryKb"`
 	Error     string       `json:"error,omitempty"`
 	Cases     []CaseResult `json:"cases"`
 }
@@ -70,6 +81,7 @@ type RunResult struct {
 	Stdout    string `json:"stdout"`
 	Stderr    string `json:"stderr"`
 	RuntimeMS int    `json:"runtimeMs"`
+	MemoryKB  int    `json:"memoryKb"`
 }
 
 type Runner struct {
@@ -84,6 +96,8 @@ type spec struct {
 	cmd      []string
 	env      []string
 	stdin    string
+	// marker starts the line in stderr that holds the measurements.
+	marker   string
 	memoryMB int
 	cpus     string
 	timeout  time.Duration
@@ -96,15 +110,21 @@ type result struct {
 	timedOut bool
 	canceled bool
 	infra    bool
-	elapsed  time.Duration
+	// The time and memory of the program itself, or the time of the whole run when they could not be measured.
+	runtimeMS int
+	memoryKB  int
 }
 
 type capBuffer struct {
 	buf   bytes.Buffer
 	limit int
+	// tail is the end of everything written, also of what no longer fits in buf.
+	tail []byte
 }
 
 func (c *capBuffer) Write(p []byte) (int, error) {
+	c.tail = append(c.tail, p[max(0, len(p)-tailBytes):]...)
+	c.tail = c.tail[max(0, len(c.tail)-tailBytes):]
 	if room := c.limit - c.buf.Len(); room > 0 {
 		if len(p) > room {
 			c.buf.Write(p[:room])
@@ -167,7 +187,7 @@ func (r *Runner) Judge(ctx context.Context, langID, code string, cases []Case, o
 			return Report{}, ctx.Err()
 		}
 		verdict := classify(res, c.Expected)
-		cr := CaseResult{Index: i + 1, Verdict: verdict, Hidden: c.Hidden, RuntimeMS: int(res.elapsed.Milliseconds())}
+		cr := CaseResult{Index: i + 1, Verdict: verdict, Hidden: c.Hidden, RuntimeMS: res.runtimeMS, MemoryKB: res.memoryKB}
 		if !c.Hidden {
 			cr.Input = c.Input
 			cr.Expected = c.Expected
@@ -175,9 +195,8 @@ func (r *Runner) Judge(ctx context.Context, langID, code string, cases []Case, o
 			cr.Stderr = trim(res.stderr)
 		}
 		report.Cases = append(report.Cases, cr)
-		if cr.RuntimeMS > report.RuntimeMS {
-			report.RuntimeMS = cr.RuntimeMS
-		}
+		report.RuntimeMS = max(report.RuntimeMS, cr.RuntimeMS)
+		report.MemoryKB = max(report.MemoryKB, cr.MemoryKB)
 		if verdict == VerdictAccepted {
 			report.Passed++
 			continue
@@ -228,7 +247,7 @@ func (r *Runner) Run(ctx context.Context, langID, code, stdin string, timeLimitM
 	case res.exit != 0:
 		verdict = VerdictRuntimeError
 	}
-	return RunResult{Verdict: verdict, Stdout: res.stdout, Stderr: trim(res.stderr), RuntimeMS: int(res.elapsed.Milliseconds())}, nil
+	return RunResult{Verdict: verdict, Stdout: res.stdout, Stderr: trim(res.stderr), RuntimeMS: res.runtimeMS, MemoryKB: res.memoryKB}, nil
 }
 
 func (r *Runner) prepare(ctx context.Context, lang Language, code string) (string, string, error) {
@@ -282,10 +301,12 @@ func (r *Runner) prepare(ctx context.Context, lang Language, code string) (strin
 }
 
 func (r *Runner) runOnce(ctx context.Context, lang Language, dir, stdin string, limitMS int) result {
+	marker := "cs-" + randomHex(8)
 	return r.docker(ctx, spec{
 		image:    lang.Image,
 		dir:      dir,
-		cmd:      lang.Run,
+		cmd:      append([]string{"sh", "-c", measure, marker}, lang.Run...),
+		marker:   marker,
 		env:      lang.Env,
 		stdin:    stdin,
 		memoryMB: lang.MemoryMB,
@@ -341,7 +362,10 @@ func (r *Runner) docker(ctx context.Context, s spec) result {
 
 	started := time.Now()
 	err := cmd.Run()
-	res := result{stdout: stdout.String(), stderr: stderr.String(), elapsed: time.Since(started)}
+	res := result{stdout: stdout.String(), stderr: stderr.String(), runtimeMS: int(time.Since(started).Milliseconds())}
+	if s.marker != "" {
+		res.readUsage(s.marker, string(stderr.tail))
+	}
 
 	if cctx.Err() != nil {
 		_ = exec.Command("docker", "rm", "-f", name).Run()
@@ -361,6 +385,31 @@ func (r *Runner) docker(ctx context.Context, s spec) result {
 		}
 	}
 	return res
+}
+
+// readUsage takes the measurements from the end of stderr and removes them from what the user sees.
+func (res *result) readUsage(marker, tail string) {
+	if at := strings.LastIndex(res.stderr, "\n"+marker); at >= 0 {
+		res.stderr = res.stderr[:at]
+	}
+	at := strings.LastIndex(tail, marker+" ")
+	if at < 0 {
+		return
+	}
+	var used [3]int
+	fields := strings.Fields(tail[at+len(marker):])
+	if len(fields) != len(used) {
+		return
+	}
+	for i, field := range fields {
+		n, err := strconv.Atoi(field)
+		if err != nil || n < 0 {
+			return
+		}
+		used[i] = n
+	}
+	res.runtimeMS = (max(0, used[1]-used[0]) + 999) / 1000
+	res.memoryKB = used[2] / 1024
 }
 
 func classify(res result, expected string) string {

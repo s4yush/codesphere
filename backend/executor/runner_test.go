@@ -116,3 +116,44 @@ exec "$@"
 		t.Errorf("folder made by the compiler has mode %o, the backend could not empty it", info.Mode().Perm())
 	}
 }
+
+func TestReadUsage(t *testing.T) {
+	good := result{stderr: "oops\n\ncs-1 2000 45500 9437184\n", runtimeMS: 700}
+	good.readUsage("cs-1", good.stderr)
+	if good.stderr != "oops\n" || good.runtimeMS != 44 || good.memoryKB != 9216 {
+		t.Errorf("measured: %+v", good)
+	}
+	// Without the kernel's counters only the time of the whole run is known.
+	for _, tail := range []string{"", "\ncs-1   \n", "\ncs-1 1 2\n", "\ncs-1 1 2 x\n", "\ncs-2 1 2 3\n"} {
+		res := result{stderr: tail, runtimeMS: 700}
+		res.readUsage("cs-1", tail)
+		if res.runtimeMS != 700 || res.memoryKB != 0 || strings.Contains(res.stderr, "cs-1") {
+			t.Errorf("%q: %+v", tail, res)
+		}
+	}
+}
+
+// The stand-in docker command runs the program for real, with the measuring around it.
+func TestMeasuringChangesNothing(t *testing.T) {
+	bin := t.TempDir()
+	script := `#!/bin/sh
+while [ "$1" != "img" ]; do shift; done
+shift
+exec "$@"
+`
+	if err := os.WriteFile(filepath.Join(bin, "docker"), []byte(script), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	t.Setenv("PATH", bin+string(os.PathListSeparator)+os.Getenv("PATH"))
+	run := func(program string) result {
+		lang := Language{Image: "img", Run: []string{"sh", "-c", program}}
+		return New(t.TempDir(), 1).runOnce(context.Background(), lang, "/", "in put", 5000)
+	}
+	res := run(`cat; echo "a problem" >&2; exit 3`)
+	if res.stdout != "in put" || strings.TrimSpace(res.stderr) != "a problem" || res.exit != 3 {
+		t.Errorf("program: %+v", res)
+	}
+	if res := run(`head -c 100000 /dev/zero | tr '\0' x >&2`); strings.Contains(res.stderr, "cs-") || res.exit != 0 {
+		t.Errorf("long errors: exit %d, %d characters", res.exit, len(res.stderr))
+	}
+}
