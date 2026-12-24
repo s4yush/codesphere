@@ -220,8 +220,8 @@ func (h *Handler) findOrCreateGoogleUser(ctx context.Context, p google.Profile) 
 	u, err = scanUser(h.DB.QueryRow(ctx, `SELECT `+userColumns+` FROM users WHERE lower(email) = $1`, p.Email))
 	if errors.Is(err, pgx.ErrNoRows) {
 		u, err = scanUser(h.DB.QueryRow(ctx,
-			`INSERT INTO users (username, email, password_hash, google_id, email_verified_at)
-			 VALUES ($1, $2, '', $3, now()) RETURNING `+userColumns,
+			`INSERT INTO users (username, email, password_hash, google_id, email_verified_at, needs_username)
+			 VALUES ($1, $2, '', $3, now(), TRUE) RETURNING `+userColumns,
 			"coder_"+randomToken()[:8], p.Email, p.ID))
 		return u, googleNew, err
 	}

@@ -1,11 +1,11 @@
 export const LEGAL = {
   privacy: {
     title: 'Privacy Policy',
-    updated: 'December 23, 2026',
+    updated: 'December 24, 2026',
     sections: [
-      ['Information we collect', ['We collect your username, email address and a hashed password when you register.', 'If you sign in with Google, we receive your email address and the ID of your Google account from Google. We do not receive your Google password, contacts or files.', 'We store the code you submit, the results of running it and your mock tests, so we can show your history and progress.', 'We store what you write and vote for in discussions.', 'We store the notes you write on problems. Only you can see them on the site.', 'We store what you add to your profile: a short text about you, your location, website and GitHub name. All of it is optional.']],
+      ['Information we collect', ['We collect your username, email address and a hashed password when you register.', 'If you sign in with Google, we receive your email address and the ID of your Google account from Google. We do not receive your Google password, contacts or files.', 'We store the code you submit, the results of running it and your mock tests, so we can show your history and progress.', 'We store what you write and vote for in discussions.', 'We store the notes you write on problems. Only you can see them on the site.', 'We store what you add to your profile: a short text about you, your location, website, GitHub name and a photo. All of it is optional. We keep only a small copy of the photo, without the place or the camera details that a picture file can contain.']],
       ['How we use it', ['To run your submissions and return results.', 'To show your solved problems, accuracy and rank.', 'To secure your account and prevent abuse.']],
-      ['What others can see', ['Your username, solved count and points on the leaderboard.', 'Your username next to everything you post in discussions. Deleting a post removes it.', 'Your profile page with your activity, solved problems and what you wrote about yourself, unless you turn it off in Settings. Your email address is never shown.']],
+      ['What others can see', ['Your username, photo, solved count and points on the leaderboard.', 'Your username and photo next to everything you post in discussions. Deleting a post removes it.', 'Your profile page with your activity, solved problems and what you wrote about yourself, unless you turn it off in Settings. Your email address is never shown.']],
       ['Sharing', ['We do not sell your personal data. We share data only with infrastructure providers needed to operate CodeSphere, or when required by law. If you use Google sign-in, Google learns that you logged in here. If the sign-up page shows a human check, Cloudflare runs it and processes technical data about your browser for that purpose.']],
       ['Retention and deletion', ['You can request deletion of your account and submissions at any time. We remove the data within 30 days of the request.']],
       ['Security', ['Passwords are stored as salted hashes. Submitted code runs in isolated containers with no network access and strict time and memory limits.']],
@@ -18,11 +18,11 @@ export const LEGAL = {
   },
   terms: {
     title: 'Terms and Conditions',
-    updated: 'December 23, 2026',
+    updated: 'December 24, 2026',
     sections: [
       ['Using the service', ['You must provide accurate registration details and keep your credentials private. You are responsible for activity under your account.']],
       ['Acceptable use', ['Do not attempt to break out of the code sandbox or attack the platform.', 'Do not submit code intended to harm the service or other users.', 'Do not scrape problems or use automated accounts to inflate ranks.']],
-      ['Discussions', ['Be respectful, and post only what you have the right to share.', 'No spam, harassment or private information about other people.', 'Administrators may lock or remove discussions and comments.']],
+      ['Discussions', ['Be respectful, and post only what you have the right to share.', 'No spam, harassment or private information about other people.', 'Use a profile photo that you have the right to use and that is fit for everyone.', 'Administrators may lock or remove discussions and comments, and remove photos.']],
       ['Your code', ['You keep ownership of the code you submit. You allow us to store and execute it to provide the service.']],
       ['Problems and content', ['Problem statements and test cases are provided by CodeSphere and may not be republished without permission.']],
       ['Availability', ['We aim to keep the service running but do not guarantee uninterrupted access.']],

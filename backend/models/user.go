@@ -16,7 +16,10 @@ type User struct {
 	Location        string    `json:"location"`
 	Website         string    `json:"website"`
 	Github          string    `json:"github"`
-	Blocked         bool      `json:"-"`
-	PasswordHash    string    `json:"-"`
-	SessionVersion  int       `json:"-"`
+	Avatar          string    `json:"avatar"`
+	// NeedsUsername is true until someone who signed up with Google has chosen a name.
+	NeedsUsername  bool   `json:"needsUsername"`
+	Blocked        bool   `json:"-"`
+	PasswordHash   string `json:"-"`
+	SessionVersion int    `json:"-"`
 }

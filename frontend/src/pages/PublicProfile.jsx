@@ -53,7 +53,7 @@ function Person({ profile, mine }) {
       .catch(() => toast('Your browser did not allow copying.', 'bad'));
   return (
     <section className="glass panel who2">
-      <Avatar name={profile.username} size="lg" />
+      <Avatar name={profile.username} photo={profile.avatar} size="lg" />
       <div>
         <h1>{profile.username}</h1>
         <p className="note">{profile.rank ? `Rank ${profile.rank}` : 'Not ranked yet'}</p>

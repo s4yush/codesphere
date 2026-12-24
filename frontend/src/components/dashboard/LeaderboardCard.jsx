@@ -19,7 +19,7 @@ export default function LeaderboardCard({ leaders, me, ranked }) {
           {rows.map((row) => (
             <li key={row.username} className={row.username === me?.username ? 'mine' : undefined}>
               <span className="num rankno">{row.rank}</span>
-              <Avatar name={row.username} size="sm" />
+              <Avatar name={row.username} photo={row.avatar} size="sm" />
               <Link to={`/u/${row.username}`}>{row.username}</Link>
               <span className="num">{row.points.toLocaleString()} pts</span>
             </li>

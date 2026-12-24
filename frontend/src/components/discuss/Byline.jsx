@@ -4,7 +4,7 @@ import Avatar from '../Avatar';
 export default function Byline({ author }) {
   return (
     <>
-      <Avatar name={author.username} size="sm" />
+      <Avatar name={author.username} photo={author.avatar} size="sm" />
       <Link className="who" to={`/u/${author.username}`}>
         {author.username}
       </Link>

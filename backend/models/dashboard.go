@@ -48,6 +48,7 @@ type Activity struct {
 type LeaderRow struct {
 	Rank     int    `json:"rank"`
 	Username string `json:"username"`
+	Avatar   string `json:"avatar"`
 	Solved   int    `json:"solved"`
 	Points   int    `json:"points"`
 }

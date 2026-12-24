@@ -29,11 +29,11 @@ export default function UserMenu() {
     ...(user.role === 'admin' ? [ADMIN] : [])
   ];
   return (
-    <Popover label="Your account" className="avbtn" button={<Avatar name={user.username} />}>
+    <Popover label="Your account" className="avbtn" button={<Avatar name={user.username} photo={user.avatar} />}>
       {(close) => (
         <>
           <div className="popwho">
-            <Avatar name={user.username} />
+            <Avatar name={user.username} photo={user.avatar} />
             <div>
               <b>{user.username}</b>
               <small>{user.role === 'admin' ? 'Administrator' : 'Member'}</small>

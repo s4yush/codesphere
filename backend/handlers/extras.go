@@ -193,6 +193,7 @@ type recentSolve struct {
 
 type profileResponse struct {
 	Username     string         `json:"username"`
+	Avatar       string         `json:"avatar"`
 	JoinedAt     time.Time      `json:"joinedAt"`
 	Solved       int            `json:"solved"`
 	ByDifficulty map[string]int `json:"byDifficulty"`
@@ -218,9 +219,9 @@ func (h *Handler) PublicProfile(w http.ResponseWriter, r *http.Request) {
 	var public bool
 	p := profileResponse{Recent: []recentSolve{}}
 	err := h.DB.QueryRow(ctx,
-		`SELECT id, username, created_at, profile_public, bio, location, website, github FROM users
+		`SELECT id, username, avatar, created_at, profile_public, bio, location, website, github FROM users
 		 WHERE lower(username) = lower($1) AND NOT is_blocked`, r.PathValue("username"),
-	).Scan(&userID, &p.Username, &p.JoinedAt, &public, &p.Bio, &p.Location, &p.Website, &p.Github)
+	).Scan(&userID, &p.Username, &p.Avatar, &p.JoinedAt, &public, &p.Bio, &p.Location, &p.Website, &p.Github)
 	if errors.Is(err, pgx.ErrNoRows) || (err == nil && !public) {
 		utils.Error(w, http.StatusNotFound, "profile not found")
 		return

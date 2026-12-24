@@ -54,7 +54,7 @@ export default function Leaderboard() {
                   <td>{row.rank <= 3 ? <Medal rank={row.rank} /> : <span className="num rankno">{row.rank}</span>}</td>
                   <td className="tt">
                     <Link className="person" to={`/u/${row.username}`}>
-                      <Avatar name={row.username} />
+                      <Avatar name={row.username} photo={row.avatar} />
                       {row.username}
                       {row.username === user?.username && <span className="tagchip">You</span>}
                     </Link>

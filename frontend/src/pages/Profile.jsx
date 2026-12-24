@@ -1,8 +1,8 @@
 import { api } from '../api/client';
-import Avatar from '../components/Avatar';
 import AboutForm from '../components/settings/AboutForm';
 import GoogleAccount from '../components/settings/GoogleAccount';
 import PasswordForm from '../components/settings/PasswordForm';
+import PhotoPicker from '../components/settings/PhotoPicker';
 import UsernameForm from '../components/settings/UsernameForm';
 import { useAuth } from '../context/AuthContext';
 import { useUI } from '../context/UIContext';
@@ -29,18 +29,15 @@ export default function Profile() {
     <div className="stack settings">
       <h1>Settings</h1>
       <section className="glass panel">
-        <div className="person">
-          <Avatar name={user.username} size="lg" />
-          <div>
-            <h2>{user.username}</h2>
-            <p className="note">
-              {user.email} <span className={`vd ${user.emailVerified ? 'ok' : 'bad'}`}>{user.emailVerified ? 'Verified' : 'Not verified'}</span>
-            </p>
-            <p className="note small">
-              {user.role === 'admin' ? 'Administrator' : 'Member'} since {monthYear(user.createdAt)}
-            </p>
-          </div>
-        </div>
+        <PhotoPicker>
+          <h2>{user.username}</h2>
+          <p className="note">
+            {user.email} <span className={`vd ${user.emailVerified ? 'ok' : 'bad'}`}>{user.emailVerified ? 'Verified' : 'Not verified'}</span>
+          </p>
+          <p className="note small">
+            {user.role === 'admin' ? 'Administrator' : 'Member'} since {monthYear(user.createdAt)}
+          </p>
+        </PhotoPicker>
         {!user.emailVerified && options?.email && (
           <div>
             <button className="btn2" type="button" onClick={() => act(api.resendVerification, 'Verification email sent')}>
@@ -49,11 +46,11 @@ export default function Profile() {
           </div>
         )}
       </section>
-      <AboutForm />
       <section className="glass panel">
         <h2>Username</h2>
         <UsernameForm />
       </section>
+      <AboutForm />
       {options?.google && <GoogleAccount />}
       <PasswordForm />
       <section className="glass panel">

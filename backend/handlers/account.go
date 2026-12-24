@@ -369,7 +369,7 @@ func (h *Handler) ChangeUsername(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	u, err := scanUser(h.DB.QueryRow(r.Context(),
-		`UPDATE users SET username = $2 WHERE id = $1 RETURNING `+userColumns, id.ID, in.Username))
+		`UPDATE users SET username = $2, needs_username = FALSE WHERE id = $1 RETURNING `+userColumns, id.ID, in.Username))
 	if pgCode(err) == "23505" {
 		utils.Error(w, http.StatusConflict, "this username is taken")
 		return

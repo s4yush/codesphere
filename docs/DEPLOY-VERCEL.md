@@ -30,7 +30,7 @@ Firewall: allow only ports 22, 80 and 443.
 
 ## 2. Frontend on Vercel
 
-1. Edit `frontend/vercel.json` and replace `https://api.example.com` in `connect-src` with your API address.
+1. Edit `frontend/vercel.json` and replace `https://api.example.com` in `connect-src` and `img-src` with your API address.
 2. In Vercel, import the repository and set **Root Directory** to `frontend`. This is what stops Vercel from trying to build the Go code.
 3. Framework preset: Vite. Build command `npm run build`, output `dist`.
 4. Environment variables:

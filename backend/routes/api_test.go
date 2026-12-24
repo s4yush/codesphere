@@ -7,6 +7,8 @@ import (
 	"encoding/base64"
 	"encoding/json"
 	"fmt"
+	"image"
+	"image/png"
 	"io"
 	"net/http"
 	"net/http/cookiejar"
@@ -373,6 +375,12 @@ func TestGoogleSignUpAndLogin(t *testing.T) {
 		t.Errorf("the first username must not give away the email address, got %q", name)
 	}
 
+	s.expect("has to choose a name", me["needsUsername"], true)
+	c.call(409, "PUT", "/auth/username", data{"username": "Admin"})
+	me = c.call(200, "PUT", "/auth/username", data{"username": "ann_codes"})
+	s.expect("chosen name", me["username"], "ann_codes")
+	s.expect("name is settled", me["needsUsername"], false)
+
 	again := s.browser()
 	s.expect("second visit", again.throughGoogle("?next=%2Fproblems%3Ftag%3Dstack", ann), "/problems?tag=stack")
 	s.expect("same account", again.call(200, "GET", "/auth/me", nil)["id"], me["id"])
@@ -702,4 +710,56 @@ func TestSubmissionSpeed(t *testing.T) {
 	s.expect("faster than", speed["fasterThan"], 50)
 	bob.call(404, "GET", mine, nil)
 	ann.call(404, "GET", add("ann", 5, "wrong_answer"), nil)
+}
+
+func picture(t *testing.T, width, height int) []byte {
+	t.Helper()
+	var out bytes.Buffer
+	if err := png.Encode(&out, image.NewRGBA(image.Rect(0, 0, width, height))); err != nil {
+		t.Fatal(err)
+	}
+	return out.Bytes()
+}
+
+func TestProfilePhoto(t *testing.T) {
+	s := newSite(t, nil)
+	ann, guest := s.register("ann"), s.browser()
+	guest.call(401, "PUT", "/auth/avatar", data{"image": picture(t, 256, 256)})
+	s.expect("no photo at first", ann.call(200, "GET", "/auth/me", nil)["avatar"], "")
+	for name, bad := range map[string][]byte{
+		"empty": nil, "text": []byte("<svg onload=alert(1)>"), "not square": picture(t, 256, 200),
+		"small": picture(t, 20, 20), "large": picture(t, 600, 600), "cut off": picture(t, 256, 256)[:60],
+	} {
+		if res, text := ann.send("PUT", "/auth/avatar", data{"image": bad}); res.StatusCode != http.StatusBadRequest {
+			t.Errorf("%s: %d %s", name, res.StatusCode, text)
+		}
+	}
+	ann.call(413, "PUT", "/auth/avatar", data{"image": make([]byte, 500<<10)})
+
+	first := fmt.Sprint(ann.call(200, "PUT", "/auth/avatar", data{"image": picture(t, 256, 256)})["avatar"])
+	res, body := guest.send("GET", "/avatars/"+first, nil)
+	s.expect("photo", res.StatusCode, 200)
+	s.expect("type", res.Header.Get("Content-Type"), "image/jpeg")
+	if size, kind, err := image.DecodeConfig(bytes.NewReader(body)); err != nil || kind != "jpeg" || size.Width != 256 {
+		t.Errorf("saved photo: %v %s %v", size, kind, err)
+	}
+	s.expect("profile", guest.call(200, "GET", "/users/ann", nil)["avatar"], first)
+	thread := ann.call(201, "POST", "/threads", data{"title": "A new thread", "body": "Hello", "topic": "general"})
+	s.expect("author", thread["author"].(data)["avatar"], first)
+	path := fmt.Sprintf("/threads/%v/comments", thread["id"])
+	s.expect("comment", ann.call(201, "POST", path, data{"body": "Hi"})["comments"].([]any)[0].(data)["author"].(data)["avatar"], first)
+
+	second := fmt.Sprint(ann.call(200, "PUT", "/auth/avatar", data{"image": picture(t, 128, 128)})["avatar"])
+	guest.call(404, "GET", "/avatars/"+first, nil)
+	guest.call(200, "GET", "/avatars/"+second, nil)
+	s.expect("removed", ann.call(200, "DELETE", "/auth/avatar", nil)["avatar"], "")
+	guest.call(404, "GET", "/avatars/"+second, nil)
+
+	third := fmt.Sprint(ann.call(200, "PUT", "/auth/avatar", data{"image": picture(t, 64, 64)})["avatar"])
+	admin := s.browser().login(200, "admin", password)
+	id := ann.call(200, "GET", "/auth/me", nil)["id"]
+	admin.call(204, "PUT", fmt.Sprintf("/admin/users/%v", id), data{"role": "user"})
+	guest.call(200, "GET", "/avatars/"+third, nil)
+	admin.call(204, "PUT", fmt.Sprintf("/admin/users/%v", id), data{"removePhoto": true})
+	guest.call(404, "GET", "/avatars/"+third, nil)
 }

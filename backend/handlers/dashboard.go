@@ -27,13 +27,13 @@ WITH solved AS (
 	HAVING $1 = 0 OR min(s.created_at) >= now() - make_interval(days => $1)
 ),
 scores AS (
-	SELECT u.id, u.username, count(*) AS solved,
+	SELECT u.id, u.username, u.avatar, count(*) AS solved,
 	       sum(CASE p.difficulty WHEN 'easy' THEN 10 WHEN 'medium' THEN 20 ELSE 30 END) AS points
 	FROM solved sv JOIN users u ON u.id = sv.user_id JOIN problems p ON p.id = sv.problem_id
-	GROUP BY u.id, u.username
+	GROUP BY u.id
 ),
 ranked AS (
-	SELECT id, username, solved, points, RANK() OVER (ORDER BY points DESC) AS rk FROM scores
+	SELECT id, username, avatar, solved, points, RANK() OVER (ORDER BY points DESC) AS rk FROM scores
 )`
 
 type rankedUser struct {
@@ -43,7 +43,7 @@ type rankedUser struct {
 
 func (h *Handler) rankings(ctx context.Context, days, limit int) ([]rankedUser, error) {
 	rows, err := h.DB.Query(ctx, leaderboardCTE+`
-		SELECT id, rk, username, solved, points FROM ranked ORDER BY rk, username LIMIT $2`, days, limit)
+		SELECT id, rk, username, avatar, solved, points FROM ranked ORDER BY rk, username LIMIT $2`, days, limit)
 	if err != nil {
 		return nil, err
 	}
@@ -51,7 +51,7 @@ func (h *Handler) rankings(ctx context.Context, days, limit int) ([]rankedUser, 
 	var out []rankedUser
 	for rows.Next() {
 		var ru rankedUser
-		if err := rows.Scan(&ru.id, &ru.row.Rank, &ru.row.Username, &ru.row.Solved, &ru.row.Points); err != nil {
+		if err := rows.Scan(&ru.id, &ru.row.Rank, &ru.row.Username, &ru.row.Avatar, &ru.row.Solved, &ru.row.Points); err != nil {
 			return nil, err
 		}
 		out = append(out, ru)

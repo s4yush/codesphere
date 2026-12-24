@@ -126,6 +126,7 @@ func (h *Handler) AdminImport(w http.ResponseWriter, r *http.Request) {
 type adminUser struct {
 	ID        int64     `json:"id"`
 	Username  string    `json:"username"`
+	Avatar    string    `json:"avatar"`
 	Email     string    `json:"email"`
 	Role      string    `json:"role"`
 	Blocked   bool      `json:"blocked"`
@@ -136,7 +137,7 @@ type adminUser struct {
 
 func (h *Handler) AdminUsers(w http.ResponseWriter, r *http.Request) {
 	rows, err := h.DB.Query(r.Context(),
-		`SELECT u.id, u.username, u.email, u.role, u.is_blocked, u.email_verified_at IS NOT NULL, u.created_at,
+		`SELECT u.id, u.username, u.avatar, u.email, u.role, u.is_blocked, u.email_verified_at IS NOT NULL, u.created_at,
 		        (SELECT count(DISTINCT s.problem_id) FROM submissions s WHERE s.user_id = u.id AND s.verdict = 'accepted')
 		 FROM users u
 		 WHERE $1::text = '' OR u.username ILIKE '%' || $1 || '%' OR u.email ILIKE '%' || $1 || '%'
@@ -149,7 +150,7 @@ func (h *Handler) AdminUsers(w http.ResponseWriter, r *http.Request) {
 	out := []adminUser{}
 	for rows.Next() {
 		var u adminUser
-		if err := rows.Scan(&u.ID, &u.Username, &u.Email, &u.Role, &u.Blocked, &u.Verified, &u.CreatedAt, &u.Solved); err != nil {
+		if err := rows.Scan(&u.ID, &u.Username, &u.Avatar, &u.Email, &u.Role, &u.Blocked, &u.Verified, &u.CreatedAt, &u.Solved); err != nil {
 			serverError(w, err)
 			return
 		}
@@ -165,6 +166,8 @@ func (h *Handler) AdminUsers(w http.ResponseWriter, r *http.Request) {
 type userUpdate struct {
 	Role    *string `json:"role"`
 	Blocked *bool   `json:"blocked"`
+	// RemovePhoto deletes a photo that breaks the rules.
+	RemovePhoto bool `json:"removePhoto"`
 }
 
 func (h *Handler) AdminUpdateUser(w http.ResponseWriter, r *http.Request) {
@@ -187,8 +190,10 @@ func (h *Handler) AdminUpdateUser(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	tag, err := h.DB.Exec(r.Context(),
-		`UPDATE users SET role = COALESCE($2, role), is_blocked = COALESCE($3, is_blocked) WHERE id = $1`,
-		id, in.Role, in.Blocked)
+		`UPDATE users SET role = COALESCE($2, role), is_blocked = COALESCE($3, is_blocked),
+		        avatar = CASE WHEN $4 THEN '' ELSE avatar END, avatar_image = CASE WHEN $4 THEN NULL ELSE avatar_image END
+		 WHERE id = $1`,
+		id, in.Role, in.Blocked, in.RemovePhoto)
 	if err != nil {
 		serverError(w, err)
 		return

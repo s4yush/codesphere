@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useState } from 'react';
 import { api } from '../../api/client';
+import Avatar from '../Avatar';
 import Skeleton from '../Skeleton';
 import { useAuth } from '../../context/AuthContext';
 import { monthYear } from '../../utils/format';
@@ -53,11 +54,16 @@ export default function UsersPanel() {
               {users.map((u) => (
                 <tr key={u.id}>
                   <td className="tt">
-                    {u.username}
-                    <small>
-                      {u.email}
-                      {!u.verified && ' (unverified)'}
-                    </small>
+                    <div className="person">
+                      <Avatar name={u.username} photo={u.avatar} />
+                      <div>
+                        {u.username}
+                        <small>
+                          {u.email}
+                          {!u.verified && ' (unverified)'}
+                        </small>
+                      </div>
+                    </div>
                   </td>
                   <td className="opt">{u.role}</td>
                   <td className="opt">{u.solved}</td>
@@ -66,6 +72,13 @@ export default function UsersPanel() {
                   <td className="ac">
                     {u.id !== me.id && (
                       <>
+                        {u.avatar && (
+                          <>
+                            <button type="button" className="btn2 slim" onClick={() => update(u, { removePhoto: true })}>
+                              Remove photo
+                            </button>{' '}
+                          </>
+                        )}
                         <button type="button" className="btn2 slim" onClick={() => update(u, { blocked: !u.blocked })}>
                           {u.blocked ? 'Unblock' : 'Block'}
                         </button>{' '}

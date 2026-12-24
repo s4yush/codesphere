@@ -60,6 +60,7 @@ func New(h *handlers.Handler, cfg *config.Config) http.Handler {
 	mux.HandleFunc("GET /api/tags", h.Tags)
 	mux.HandleFunc("GET /api/daily", h.Daily)
 	mux.HandleFunc("GET /api/users/{username}", h.PublicProfile)
+	mux.HandleFunc("GET /api/avatars/{name}", h.Avatar)
 	mux.Handle("PUT /api/problems/{slug}/bookmark", user(h.AddBookmark))
 	mux.Handle("DELETE /api/problems/{slug}/bookmark", user(h.RemoveBookmark))
 	mux.Handle("GET /api/problems/{slug}/note", user(h.GetNote))
@@ -79,6 +80,8 @@ func New(h *handlers.Handler, cfg *config.Config) http.Handler {
 	mux.Handle("DELETE /api/auth/google", user(h.DisconnectGoogle))
 	mux.Handle("PUT /api/auth/password", auth(accountLimit(http.HandlerFunc(h.ChangePassword))))
 	mux.Handle("PUT /api/auth/username", auth(accountLimit(http.HandlerFunc(h.ChangeUsername))))
+	mux.Handle("PUT /api/auth/avatar", auth(accountLimit(http.HandlerFunc(h.SaveAvatar))))
+	mux.Handle("DELETE /api/auth/avatar", auth(accountLimit(http.HandlerFunc(h.RemoveAvatar))))
 	mux.Handle("POST /api/auth/end-other-sessions", auth(accountLimit(http.HandlerFunc(h.EndOtherSessions))))
 
 	mux.Handle("GET /api/threads", user(h.ListThreads))

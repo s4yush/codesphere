@@ -27,7 +27,8 @@
 
 - Reset and verification links carry a random 256 bit token. Only its SHA-256 hash is stored, each link works once, reset links expire after 1 hour and verification links after 24 hours, and requesting a new link cancels the old one.
 - The answer to "forgot password" is the same whether or not the email exists, and is limited per IP and per email.
-- Public profiles show the username, solved counts, activity, languages, topics, badges, recent solves and what people wrote about themselves: a short text, location, website and GitHub name. The website must be an `http` or `https` address, and links are marked `nofollow`. Users can turn the profile off in Settings. Email addresses are never public.
+- Public profiles show the username, photo, solved counts, activity, languages, topics, badges, recent solves and what people wrote about themselves: a short text, location, website and GitHub name. The website must be an `http` or `https` address, and links are marked `nofollow`. Users can turn the profile off in Settings. Email addresses are never public.
+- Profile photos are cut to 256 pixels in the browser. The server accepts only square JPG or PNG pictures of up to 512 pixels, draws them again as JPG and stores that, so no other data in the file is kept. Everyone who has the address of a photo can open it. Administrators can remove a photo, and the photo of a blocked account is no longer served.
 - Notes on a question are returned only to the account that wrote them.
 - Email verification is recorded but not required to use the site.
 
