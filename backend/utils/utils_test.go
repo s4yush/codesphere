@@ -32,3 +32,14 @@ func TestClean(t *testing.T) {
 		}
 	}
 }
+
+func TestOffensive(t *testing.T) {
+	for text, want := range map[string]bool{
+		"What the FUCK is this": true, "you chutiya!": true, "asshole": true,
+		"A classic assessment in Scunthorpe": false, "random grape, cockpit and Dickens": false, "": false,
+	} {
+		if Offensive(text) != want {
+			t.Errorf("Offensive(%q) = %v, want %v", text, !want, want)
+		}
+	}
+}

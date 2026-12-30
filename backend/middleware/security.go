@@ -38,7 +38,7 @@ func CSRF(origin string) func(http.Handler) http.Handler {
 				utils.Error(w, http.StatusForbidden, "request rejected")
 				return
 			}
-			if o := r.Header.Get("Origin"); o != "" && o != origin {
+			if o := r.Header.Get("Origin"); o != "" && o != origin && !FromApp(r.Context()) {
 				utils.Error(w, http.StatusForbidden, "request rejected")
 				return
 			}

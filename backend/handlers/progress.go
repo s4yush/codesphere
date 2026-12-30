@@ -291,6 +291,11 @@ func profileText(in *profileRequest) string {
 			*field = strings.Join(strings.Fields(utils.Clean(*field)), " ")
 		}
 	}
+	for _, field := range []*string{in.Bio, in.Location, in.FullName, in.Work} {
+		if field != nil && utils.Offensive(*field) {
+			return offensiveText
+		}
+	}
 	if in.FullName != nil && utf8.RuneCountInString(*in.FullName) > 60 {
 		return "the name can have at most 60 characters"
 	}

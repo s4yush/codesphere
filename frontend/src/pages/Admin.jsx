@@ -6,6 +6,7 @@ import CategoryManager from '../components/admin/CategoryManager';
 import ProblemForm from '../components/admin/ProblemForm';
 import ProblemTable from '../components/admin/ProblemTable';
 import ImportPanel from '../components/admin/ImportPanel';
+import ReportsPanel from '../components/admin/ReportsPanel';
 import StatsPanel from '../components/admin/StatsPanel';
 import TrafficPanel from '../components/admin/TrafficPanel';
 import UsersPanel from '../components/admin/UsersPanel';
@@ -87,11 +88,14 @@ export default function Admin() {
             <button type="button" className={tab === 'users' ? 'on' : undefined} onClick={() => setTab('users')}>
               Users
             </button>
+            <button type="button" className={tab === 'reports' ? 'on' : undefined} onClick={() => setTab('reports')}>
+              Reports
+            </button>
             <button type="button" className={tab === 'import' ? 'on' : undefined} onClick={() => setTab('import')}>
               Import
             </button>
             <button type="button" className={tab === 'stats' ? 'on' : undefined} onClick={() => setTab('stats')}>
-              Report
+              Statistics
             </button>
             <button type="button" className={tab === 'traffic' ? 'on' : undefined} onClick={() => setTab('traffic')}>
               Traffic
@@ -106,6 +110,7 @@ export default function Admin() {
       </div>
 
       {tab === 'users' && <UsersPanel />}
+      {tab === 'reports' && <ReportsPanel />}
       {tab === 'import' && <ImportPanel onImported={() => { loadProblems(); loadCategories(); }} />}
       {tab === 'stats' && <StatsPanel />}
       {tab === 'traffic' && <TrafficPanel />}

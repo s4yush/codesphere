@@ -1,9 +1,11 @@
+import { APP, share } from '#native';
 import { useState } from 'react';
 import { Link, useParams } from 'react-router-dom';
-import { api } from '../api/client';
+import { SITE, api } from '../api/client';
 import Avatar from '../components/Avatar';
 import ErrorNote from '../components/ErrorNote';
 import Flag from '../components/Flag';
+import Moderation from '../components/Moderation';
 import Heatmap from '../components/Heatmap';
 import { Icon } from '../components/Icons';
 import PublicShell from '../components/PublicShell';
@@ -48,10 +50,10 @@ function Counts({ title, items, empty }) {
 
 function Person({ profile, mine }) {
   const { toast } = useUI();
-  const share = () =>
-    navigator.clipboard
-      .writeText(`${window.location.origin}/u/${profile.username}`)
-      .then(() => toast('Link copied'))
+  const { user } = useAuth();
+  const send = () =>
+    share({ title: `${profile.username} on CodeSphere`, url: `${SITE}/u/${profile.username}` })
+      .then((done) => done && toast(done))
       .catch(() => toast('Your browser did not allow copying.', 'bad'));
   return (
     <section className="glass panel who2">
@@ -68,9 +70,10 @@ function Person({ profile, mine }) {
             Edit profile
           </Link>
         )}
-        <button type="button" className="btn2 slim" onClick={share}>
-          <Icon name="share" /> Copy link
+        <button type="button" className="btn2 slim" onClick={send}>
+          <Icon name="share" /> {APP ? 'Share' : 'Copy link'}
         </button>
+        {user && !mine && <Moderation what="this profile" target={{ username: profile.username }} author={profile.username} buttons />}
       </div>
       <ul className="about">
         {(profile.country || mine) && (

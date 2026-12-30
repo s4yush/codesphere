@@ -1,4 +1,10 @@
+import { APP, forget, keepSession, savePage, savedPage, sessionHeaders } from '#native';
+
 const API_BASE = (import.meta.env.VITE_API_URL || '').replace(/\/$/, '');
+// Where the website is, for links that people share.
+export const SITE = API_BASE || window.location.origin;
+
+const connection = (online) => APP && window.dispatchEvent(new CustomEvent('cs:connection', { detail: online }));
 
 export class ApiError extends Error {
   constructor(status, message) {
@@ -8,7 +14,7 @@ export class ApiError extends Error {
 }
 
 async function request(path, { method = 'GET', body, signal } = {}) {
-  const headers = { 'X-Requested-With': 'CodeSphere' };
+  const headers = { 'X-Requested-With': 'CodeSphere', ...(await sessionHeaders()) };
   if (body !== undefined) headers['Content-Type'] = 'application/json';
 
   let response;
@@ -17,13 +23,19 @@ async function request(path, { method = 'GET', body, signal } = {}) {
       method,
       headers,
       signal,
-      credentials: API_BASE ? 'include' : 'same-origin',
+      credentials: APP ? 'omit' : API_BASE ? 'include' : 'same-origin',
       body: body !== undefined ? JSON.stringify(body) : undefined
     });
   } catch (error) {
     if (error.name === 'AbortError') throw error;
+    const saved = method === 'GET' ? await savedPage(path) : undefined;
+    connection(false);
+    if (saved !== undefined) return saved;
     throw new ApiError(0, 'Cannot reach the server. Check your connection.');
   }
+
+  connection(true);
+  keepSession(response.headers.get('X-Session'));
 
   let data = null;
   const text = await response.text();
@@ -37,8 +49,10 @@ async function request(path, { method = 'GET', body, signal } = {}) {
 
   if (!response.ok) {
     if (response.status === 401 && !path.startsWith('/auth/')) window.dispatchEvent(new Event('cs:unauthorized'));
+    if (response.status === 401) forget();
     throw new ApiError(response.status, data?.error || 'Something went wrong. Try again.');
   }
+  if (method === 'GET') savePage(path, data);
   return data;
 }
 
@@ -64,6 +78,11 @@ export const api = {
   authOptions: () => request('/auth/options'),
   // A page to visit, not a request: Google asks the visitor there and sends them back.
   googleUrl: (params) => `${API_BASE}/api/auth/google/start${query(params)}`,
+  appSession: (body) => request('/auth/app', { method: 'POST', body }),
+  deleteAccount: (body) => request('/auth/account', { method: 'DELETE', body }),
+  report: (body) => request('/reports', { method: 'POST', body }),
+  blocks: () => request('/blocks'),
+  block: (username, on) => request(`/users/${encodeURIComponent(username)}/block`, { method: on ? 'PUT' : 'DELETE' }),
   disconnectGoogle: () => request('/auth/google', { method: 'DELETE' }),
   changePassword: (body) => request('/auth/password', { method: 'PUT', body }),
   changeUsername: (username) => request('/auth/username', { method: 'PUT', body: { username } }),
@@ -119,6 +138,8 @@ export const api = {
     users: (q) => request(`/admin/users${query({ q })}`),
     updateUser: (id, body) => request(`/admin/users/${id}`, { method: 'PUT', body }),
     updateThread: (id, body) => request(`/admin/threads/${id}`, { method: 'PUT', body }),
-    stats: () => request('/admin/stats')
+    stats: () => request('/admin/stats'),
+    reports: () => request('/admin/reports'),
+    closeReport: (id) => request(`/admin/reports/${id}`, { method: 'DELETE' })
   }
 };

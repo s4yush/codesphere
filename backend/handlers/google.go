@@ -3,12 +3,15 @@ package handlers
 import (
 	"context"
 	"crypto/rand"
+	"crypto/sha256"
 	"crypto/subtle"
+	"encoding/base64"
 	"encoding/hex"
 	"errors"
 	"log"
 	"net/http"
 	"net/url"
+	"regexp"
 	"strings"
 	"time"
 
@@ -36,7 +39,30 @@ type googleFlow struct {
 	// Account and Version are set when a logged in account connects Google in Settings.
 	Account int64 `json:"account,omitempty"`
 	Version int   `json:"version,omitempty"`
+	// App is set when the sign-in was started in the phone app: the hash of a secret that only the app knows.
+	App string `json:"app,omitempty"`
 	jwt.RegisteredClaims
+}
+
+// appLink opens the phone app. appTicket is what it brings along: the app changes it into a session with
+// its secret, so another app that catches the link can do nothing with it.
+const (
+	appLink      = "io.github.s4yush.codesphere://auth"
+	appTicketTTL = 2 * time.Minute
+)
+
+var appSecretHash = regexp.MustCompile(`^[A-Za-z0-9_-]{43}$`)
+
+type appTicket struct {
+	Account   int64  `json:"account"`
+	Version   int    `json:"version"`
+	Challenge string `json:"challenge"`
+	jwt.RegisteredClaims
+}
+
+type appSessionRequest struct {
+	Ticket string `json:"ticket"`
+	Secret string `json:"secret"`
 }
 
 // refusal is a sign-in that Google allowed and CodeSphere did not. The page explains the reason.
@@ -93,7 +119,13 @@ func (h *Handler) GoogleStart(w http.ResponseWriter, r *http.Request) {
 		Next:             safePath(r.URL.Query().Get("next")),
 		RegisteredClaims: jwt.RegisteredClaims{ExpiresAt: jwt.NewNumericDate(time.Now().Add(googleTTL))},
 	}
-	if r.URL.Query().Get("connect") == "1" {
+	if app := r.URL.Query().Get("app"); app != "" {
+		if !appSecretHash.MatchString(app) {
+			utils.Error(w, http.StatusBadRequest, "invalid request")
+			return
+		}
+		flow.App = app
+	} else if r.URL.Query().Get("connect") == "1" {
 		id, ok := middleware.IdentityFrom(r.Context())
 		if !ok {
 			http.Redirect(w, r, h.Cfg.AllowedOrigin+"/login", http.StatusFound)
@@ -132,6 +164,11 @@ func (h *Handler) GoogleCallback(w http.ResponseWriter, r *http.Request) {
 	http.SetCookie(w, h.googleCookie("", -1))
 	to := func(path string) { http.Redirect(w, r, h.Cfg.AllowedOrigin+path, http.StatusFound) }
 	page := "/login"
+	if flow.App != "" {
+		to = func(path string) {
+			http.Redirect(w, r, appLink+"?"+url.Values{"path": {path}}.Encode(), http.StatusFound)
+		}
+	}
 	if flow.Account != 0 {
 		page = "/settings"
 	}
@@ -162,8 +199,15 @@ func (h *Handler) GoogleCallback(w http.ResponseWriter, r *http.Request) {
 		var u models.User
 		var result googleResult
 		u, result, err = h.googleUser(r.Context(), profile)
-		if err == nil {
-			err = h.setSession(w, u)
+		if err == nil && flow.App != "" {
+			var ticket string
+			if ticket, err = h.signTicket(u, flow.App); err == nil {
+				to = func(path string) {
+					http.Redirect(w, r, appLink+"?"+url.Values{"path": {path}, "ticket": {ticket}}.Encode(), http.StatusFound)
+				}
+			}
+		} else if err == nil {
+			err = h.setSession(w, r, u)
 		}
 		if err == nil {
 			switch result {
@@ -183,6 +227,41 @@ func (h *Handler) GoogleCallback(w http.ResponseWriter, r *http.Request) {
 	}
 	log.Printf("google: %v", err)
 	to(page + "?google=unavailable")
+}
+
+func (h *Handler) signTicket(u models.User, challenge string) (string, error) {
+	return jwt.NewWithClaims(jwt.SigningMethodHS256, appTicket{
+		Account: u.ID, Version: u.SessionVersion, Challenge: challenge,
+		RegisteredClaims: jwt.RegisteredClaims{ExpiresAt: jwt.NewNumericDate(time.Now().Add(appTicketTTL))},
+	}).SignedString([]byte(h.Cfg.JWTSecret))
+}
+
+// AppSession finishes a Google sign-in inside the phone app.
+func (h *Handler) AppSession(w http.ResponseWriter, r *http.Request) {
+	var in appSessionRequest
+	if !utils.Decode(w, r, &in) {
+		return
+	}
+	var ticket appTicket
+	_, err := jwt.ParseWithClaims(in.Ticket, &ticket, func(*jwt.Token) (any, error) {
+		return []byte(h.Cfg.JWTSecret), nil
+	}, jwt.WithValidMethods([]string{"HS256"}), jwt.WithExpirationRequired())
+	sum := sha256.Sum256([]byte(in.Secret))
+	hash := base64.RawURLEncoding.EncodeToString(sum[:])
+	if err != nil || !middleware.FromApp(r.Context()) || subtle.ConstantTimeCompare([]byte(hash), []byte(ticket.Challenge)) != 1 {
+		utils.Error(w, http.StatusBadRequest, "the sign-in took too long, try again")
+		return
+	}
+	if err := h.CheckSession(r.Context(), ticket.Account, ticket.Version); err != nil {
+		utils.Error(w, http.StatusBadRequest, "the sign-in did not work, try again")
+		return
+	}
+	u, err := h.userByID(r.Context(), ticket.Account)
+	if err != nil {
+		serverError(w, err)
+		return
+	}
+	h.startSession(w, r, http.StatusOK, u)
 }
 
 type googleResult int

@@ -4,6 +4,7 @@ import { api } from '../api/client';
 import Byline from '../components/discuss/Byline';
 import Comment from '../components/discuss/Comment';
 import CommentForm from '../components/discuss/CommentForm';
+import Moderation from '../components/Moderation';
 import ThreadForm from '../components/discuss/ThreadForm';
 import VoteButton from '../components/discuss/VoteButton';
 import { TOPICS } from '../components/discuss/topics';
@@ -81,7 +82,7 @@ function Conversation({ id }) {
   const open = !thread.locked || admin;
   const top = thread.comments.filter((c) => !c.parentId);
   const comment = (c, parentId) => (
-    <Comment key={c.id} comment={c} canReply={open} admin={admin} onReply={() => setReplyTo({ id: c.id, at: parentId, name: c.author.username })} act={act} onError={setError} />
+    <Comment key={c.id} comment={c} canReply={open} admin={admin} onReply={() => setReplyTo({ id: c.id, at: parentId, name: c.author.username })} act={act} onError={setError} onBlocked={thread.author.username === c.author.username ? () => navigate('/discuss', { replace: true }) : load} />
   );
 
   return (
@@ -134,6 +135,7 @@ function Conversation({ id }) {
                   </button>
                 </>
               )}
+              {!thread.mine && <Moderation what="this discussion" target={{ thread: thread.id }} author={thread.author.username} onBlocked={() => navigate('/discuss', { replace: true })} />}
             </div>
           </>
         )}

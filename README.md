@@ -1,18 +1,19 @@
 <p align="center"><img src="frontend/public/favicon.svg" width="76" alt=""></p>
 <h1 align="center">CodeSphere</h1>
 <p align="center">
-  A LeetCode-style website for practicing coding questions.<br>
-  Write code in the browser in seven languages and check it against hidden tests in seconds.
+  A LeetCode-style website and phone app for practicing coding questions.<br>
+  Write code in seven languages and check it against hidden tests in seconds.
 </p>
-<p align="center"><b><a href="https://31-187-64-179.sslip.io">Open the live website</a></b></p>
+<p align="center"><b><a href="https://85-155-182-67.sslip.io">Open the live website</a> · <a href="https://85-155-182-67.sslip.io/app">Get the app</a></b></p>
 <p align="center">
-  <a href="https://31-187-64-179.sslip.io"><img src="https://img.shields.io/website?url=https%3A%2F%2F31-187-64-179.sslip.io&label=website&up_message=live" alt="Website status"></a>
+  <a href="https://85-155-182-67.sslip.io"><img src="https://img.shields.io/website?url=https%3A%2F%2F85-155-182-67.sslip.io&label=website&up_message=live" alt="Website status"></a>
   <a href="https://github.com/s4yush/codesphere/releases/latest"><img src="https://img.shields.io/github/v/release/s4yush/codesphere?label=release" alt="Latest release"></a>
   <a href="https://github.com/s4yush/codesphere/actions/workflows/ci.yml"><img src="https://github.com/s4yush/codesphere/actions/workflows/ci.yml/badge.svg?branch=main" alt="Result of the automatic checks"></a>
 </p>
 <p align="center">
   <a href="#what-it-can-do">Features</a> ·
   <a href="#pictures">Pictures</a> ·
+  <a href="#the-phone-app">Phone app</a> ·
   <a href="#put-it-on-a-server">Install</a> ·
   <a href="#releases-and-packages">Releases and packages</a> ·
   <a href="#work-on-the-code">Work on the code</a>
@@ -22,7 +23,7 @@
 
 ## Try it
 
-1. Open **https://31-187-64-179.sslip.io**. Everyone can read the questions, also without an account.
+1. Open **https://85-155-182-67.sslip.io**. Everyone can read the questions, also without an account.
 2. Choose **Continue with Google**, or sign up with an email address and a password. The account works at once.
 3. Open a question, write your code in C, C++, Java, Python, JavaScript, Go or Rust and press **Submit**.
 
@@ -36,13 +37,13 @@
 | Your work | Code that saves itself, earlier versions of it, all your submissions, private notes on every question, a stopwatch |
 | Roadmap | 13 topics from first programs to number theory. A question joins a topic through its tags |
 | Mock test | Random questions and a clock. Hints, editorials and discussions stay closed until the test ends |
-| Discuss | Posts and replies with code blocks, votes, topics and search. Every question has its own discussions |
+| Discuss | Posts and replies with code blocks, votes, topics and search. Every question has its own discussions. You can report posts and block people |
 | Progress | A streak, a calendar with a year of activity, charts by difficulty and area |
 | Leaderboard | For the week, the month and all time, worldwide or for one country |
-| Accounts | Sign-up by email or with Google, a username of your choice, a profile photo, change of username and password, log out on other devices |
+| Accounts | Sign-up by email or with Google, a username of your choice, a profile photo, change of username and password, log out on other devices, delete the account with all its data |
 | Profile | Name, country flag, company or school, links, languages, topics, badges and a year of activity |
-| Everywhere | Dark and light mode, search with Ctrl + K (⌘ K on a Mac), works on phones |
-| Admin | Add, edit, import and check questions, manage areas and users, moderate discussions, see a question report and page views |
+| Everywhere | Dark and light mode, search with Ctrl + K (⌘ K on a Mac), works on phones, with an editor made for touch |
+| Admin | Add, edit, import and check questions, manage areas and users, answer reports, moderate discussions, see statistics about questions and page views |
 
 ## Pictures
 
@@ -64,11 +65,24 @@ They show example data.
 
 ![First page, dashboard and a question on a phone](docs/images/phone.jpg)
 
+## The phone app
+
+The app for Android and the iPhone has the same questions, account and progress as the website. On top of that:
+
+- a row of keys for brackets, operators and Tab above the keyboard
+- a daily reminder at the time you choose
+- questions you opened stay readable without a connection
+
+**Android:** download it from [the app page](https://85-155-182-67.sslip.io/app). **iPhone:** open the website in Safari and choose *Share*, then *Add to Home Screen*. The app is not in Google Play or the App Store yet.
+
+How to build it, change it and send it to the stores: [mobile/README.md](mobile/README.md).
+
 ## Built with
 
 | Part | Technology |
 | --- | --- |
-| Website | React 18, React Router, Vite, Monaco editor |
+| Website | React 18, React Router, Vite, Monaco editor on computers, CodeMirror on phones |
+| Phone app | Capacitor, with the pages of the website inside the app |
 | API | Go, PostgreSQL 16 |
 | Code runner | Docker, one image per language and one new container per test |
 | Web server | Caddy with automatic HTTPS, nginx for the static files |
@@ -90,6 +104,7 @@ Submitted code runs in a new container each time: no network, a read-only file s
 | `backend/` | Go API: accounts, questions, submissions, discussions, roadmap, mock tests, admin |
 | `backend/database/migrations/` | Database changes. They run by themselves at every start |
 | `frontend/` | React and Vite |
+| `mobile/` | The projects for Android and the iPhone, texts and pictures for the stores |
 | `sandbox/` | One Docker image per language |
 | `scripts/` | Server setup, backup, restore, security check, building the images |
 | `docs/` | Longer guides |
@@ -123,7 +138,7 @@ With them your server does not have to build the website and the API for an upda
 
 ```
 COMPOSE_FILE=docker-compose.yml:docker-compose.images.yml
-CODESPHERE_VERSION=1.0.1
+CODESPHERE_VERSION=1.1.0
 ```
 
 Then load the images and start them:
@@ -226,13 +241,13 @@ The API tests need a PostgreSQL user that may create databases. Without this set
 TEST_DATABASE_URL='postgres://postgres:PASSWORD@localhost:5432/postgres?sslmode=disable' go test ./...
 ```
 
-GitHub runs all of them on every push, together with a build of the frontend and scans for known security holes and leaked secrets. It also builds both images and starts them once.
+GitHub runs all of them on every push, together with a build of the frontend and scans for known security holes and leaked secrets. It also builds both images and starts them once. A change to the pages or the app builds the app for both kinds of phones, too.
 
-**Make a release.** Add a section such as `## 1.1.0 (2027-01-31)` to [CHANGELOG.md](CHANGELOG.md), push it, then push a tag with the same number:
+**Make a release.** Add a section such as `## 1.2.0 (2027-01-31)` to [CHANGELOG.md](CHANGELOG.md), push it, then push a tag with the same number:
 
 ```
-git tag v1.1.0
-git push origin v1.1.0
+git tag v1.2.0
+git push origin v1.2.0
 ```
 
 GitHub runs all checks, publishes the images and writes the release from that section.

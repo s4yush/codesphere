@@ -1,0 +1,28 @@
+{
+  "name": "codesphere-app",
+  "private": true,
+  "version": "1.0.0",
+  "type": "module",
+  "scripts": {
+    "web": "npm --prefix ../frontend run build:app",
+    "sync": "npm run web && cap sync",
+    "android": "npm run web && cap sync android",
+    "ios": "npm run web && cap sync ios"
+  },
+  "devDependencies": {
+    "@capacitor/cli": "^9.2.1"
+  },
+  "dependencies": {
+    "@aparajita/capacitor-secure-storage": "^9.0.0",
+    "@capacitor/android": "^9.2.1",
+    "@capacitor/app": "^9.0.3",
+    "@capacitor/browser": "^9.0.3",
+    "@capacitor/core": "^9.2.1",
+    "@capacitor/haptics": "^9.0.0",
+    "@capacitor/ios": "^9.2.1",
+    "@capacitor/keyboard": "^9.0.0",
+    "@capacitor/local-notifications": "^9.0.1",
+    "@capacitor/share": "^9.0.3",
+    "@capacitor/splash-screen": "^9.0.3"
+  }
+}

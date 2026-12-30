@@ -1,3 +1,4 @@
+import { APP } from '#native';
 import { useEffect, useState } from 'react';
 import { Link, Navigate } from 'react-router-dom';
 import { api } from '../api/client';
@@ -147,7 +148,7 @@ export default function Landing() {
       <section className="first">
         <div>
           <h1>Get good at code, one problem at a time.</h1>
-          <p>Write your solution in the browser, run it against real test cases and see what went wrong within seconds.</p>
+          <p>Write your solution {APP ? 'on your phone' : 'in the browser'}, run it against real test cases and see what went wrong within seconds.</p>
           <div className="actions">
             <Link className="btn2 primary big" to="/register">
               Create a free account

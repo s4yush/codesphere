@@ -20,6 +20,12 @@
 			header_up X-Forwarded-For {client_ip}
 		}
 	}
+	# The phone app for Android, if you put it into the folder download/. See mobile/README.md.
+	handle_path /download/* {
+		root * /srv/download
+		header *.apk Content-Type application/vnd.android.package-archive
+		file_server
+	}
 	handle {
 		reverse_proxy frontend:8080
 	}

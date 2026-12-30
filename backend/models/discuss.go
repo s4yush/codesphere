@@ -37,14 +37,16 @@ type ThreadPage struct {
 }
 
 type Comment struct {
-	ID        int64      `json:"id"`
-	ParentID  *int64     `json:"parentId"`
-	Author    Author     `json:"author"`
-	Body      string     `json:"body"`
-	Votes     int        `json:"votes"`
-	Voted     bool       `json:"voted"`
-	Mine      bool       `json:"mine"`
-	Deleted   bool       `json:"deleted"`
+	ID       int64  `json:"id"`
+	ParentID *int64 `json:"parentId"`
+	Author   Author `json:"author"`
+	Body     string `json:"body"`
+	Votes    int    `json:"votes"`
+	Voted    bool   `json:"voted"`
+	Mine     bool   `json:"mine"`
+	Deleted  bool   `json:"deleted"`
+	// Hidden is true when the reader has blocked the author.
+	Hidden    bool       `json:"hidden"`
 	CreatedAt time.Time  `json:"createdAt"`
 	EditedAt  *time.Time `json:"editedAt"`
 }

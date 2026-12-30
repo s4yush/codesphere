@@ -117,6 +117,9 @@ type client struct {
 	s    *site
 	ip   string
 	http *http.Client
+	// app and token are set for the phone app, which sends its session itself.
+	app   bool
+	token string
 }
 
 func (s *site) browser() *client {
@@ -144,9 +147,16 @@ func (c *client) send(method, path string, body any) (*http.Response, []byte) {
 	}
 	req.Header.Set("X-Requested-With", "CodeSphere")
 	req.Header.Set("X-Forwarded-For", c.ip)
+	if c.app {
+		req.Header.Set("Origin", "https://localhost")
+		req.Header.Set("Authorization", "Bearer "+c.token)
+	}
 	res, err := c.http.Do(req)
 	if err != nil {
 		c.s.t.Fatal(err)
+	}
+	if token := res.Header.Get("X-Session"); token != "" {
+		c.token = token
 	}
 	defer res.Body.Close()
 	text, err := io.ReadAll(res.Body)
@@ -354,7 +364,7 @@ func (c *client) fromGoogle(q url.Values) string {
 		c.s.t.Fatalf("callback: %d %s", res.StatusCode, text)
 	}
 	to := res.Header.Get("Location")
-	if !strings.HasPrefix(to, testOrigin+"/") {
+	if !strings.HasPrefix(to, testOrigin+"/") && !strings.HasPrefix(to, "io.github.s4yush.codesphere://auth?") {
 		c.s.t.Fatalf("callback leaves the site: %s", to)
 	}
 	return strings.TrimPrefix(to, testOrigin)
@@ -782,4 +792,137 @@ func TestProfilePhoto(t *testing.T) {
 	guest.call(200, "GET", "/avatars/"+third, nil)
 	admin.call(204, "PUT", fmt.Sprintf("/admin/users/%v", id), data{"removePhoto": true})
 	guest.call(404, "GET", "/avatars/"+third, nil)
+}
+
+func (s *site) phone() *client {
+	c := s.browser()
+	c.app = true
+	return c
+}
+
+func TestPhoneAppSession(t *testing.T) {
+	s := newSite(t, nil)
+	s.register("ann")
+	phone := s.phone()
+	phone.call(401, "GET", "/auth/me", nil)
+	phone.login(200, "ann", password)
+	at, _ := url.Parse(s.url + "/api/auth/me")
+	s.expect("cookies of the app", len(phone.http.Jar.Cookies(at)), 0)
+	s.expect("me", phone.call(200, "GET", "/auth/me", nil)["username"], "ann")
+
+	// The token is only good for the app. The website keeps using its cookie, which its scripts cannot read.
+	web := s.browser()
+	web.token = phone.token
+	web.call(401, "GET", "/auth/me", nil)
+	web.login(200, "ann", password)
+	s.expect("token for a website", web.token, phone.token)
+	res, _ := web.send("OPTIONS", "/auth/me", nil)
+	s.expect("no answer for other sites", res.Header.Get("Access-Control-Allow-Origin"), "")
+
+	phone.call(200, "PUT", "/auth/password", data{"current": password, "password": "another-horse-10"})
+	phone.call(200, "GET", "/auth/me", nil)
+	web.call(401, "GET", "/auth/me", nil)
+}
+
+func TestPhoneAppGoogle(t *testing.T) {
+	s := newSite(t, nil)
+	secret := "a-secret-that-only-the-app-knows"
+	sum := sha256.Sum256([]byte(secret))
+	hash := base64.RawURLEncoding.EncodeToString(sum[:])
+	ann := jwt.MapClaims{"sub": "g-ann", "email": "ann@gmail.com"}
+
+	// The sign-in happens in the browser of the phone, which hands over to the app at the end.
+	browser := s.browser()
+	back, err := url.Parse(browser.throughGoogle("?app="+hash+"&next=%2Fmock", ann))
+	if err != nil {
+		t.Fatal(err)
+	}
+	s.expect("opens the app", back.Scheme+"://"+back.Host, "io.github.s4yush.codesphere://auth")
+	s.expect("page", back.Query().Get("path"), "/welcome?next=%2Fmock")
+	browser.call(401, "GET", "/auth/me", nil)
+
+	ticket := back.Query().Get("ticket")
+	phone := s.phone()
+	phone.call(400, "POST", "/auth/app", data{"ticket": ticket, "secret": "a guess"})
+	browser.call(400, "POST", "/auth/app", data{"ticket": ticket, "secret": secret})
+	phone.token = ticket
+	phone.call(401, "GET", "/auth/me", nil)
+	s.expect("email", phone.call(200, "POST", "/auth/app", data{"ticket": ticket, "secret": secret})["email"], "ann@gmail.com")
+	phone.call(200, "GET", "/auth/me", nil)
+
+	s.exec(`UPDATE users SET is_blocked = TRUE`)
+	phone.call(400, "POST", "/auth/app", data{"ticket": ticket, "secret": secret})
+	back, _ = url.Parse(s.browser().throughGoogle("?app="+hash, ann))
+	s.expect("refused", back.Query().Get("path"), "/login?google=blocked")
+	s.expect("no ticket", back.Query().Has("ticket"), false)
+	s.browser().call(400, "GET", "/auth/google/start?app=short", nil)
+}
+
+func TestDeleteAccount(t *testing.T) {
+	s := newSite(t, nil)
+	ann, bob := s.register("ann"), s.register("bob")
+	thread := ann.call(201, "POST", "/threads", data{"title": "How to begin?", "body": "Tell me.", "topic": "help"})
+	path := fmt.Sprintf("/threads/%v", thread["id"])
+	bob.call(201, "POST", path+"/comments", data{"body": "Start with easy ones."})
+
+	ann.call(400, "DELETE", "/auth/account", data{"password": "wrong"})
+	ann.call(204, "DELETE", "/auth/account", data{"password": password})
+	ann.call(401, "GET", "/auth/me", nil)
+	ann.login(401, "ann", password)
+	bob.call(404, "GET", path, nil)
+	bob.call(404, "GET", "/users/ann", nil)
+	s.register("ann")
+
+	google := s.browser()
+	google.throughGoogle("", jwt.MapClaims{"sub": "g-cat", "email": "cat@gmail.com"})
+	name := google.call(200, "GET", "/auth/me", nil)["username"]
+	google.call(400, "DELETE", "/auth/account", data{})
+	google.call(204, "DELETE", "/auth/account", data{"username": name})
+
+	s.browser().login(200, "admin", password).call(400, "DELETE", "/auth/account", data{"password": password})
+}
+
+func TestReportsAndBlocks(t *testing.T) {
+	s := newSite(t, nil)
+	ann, bob := s.register("ann"), s.register("bob")
+	admin := s.browser().login(200, "admin", password)
+	ann.call(400, "POST", "/threads", data{"title": "A bad title", "body": "you asshole", "topic": "help"})
+	ann.call(400, "PUT", "/auth/username", data{"username": "asshole_1"})
+	thread := ann.call(201, "POST", "/threads", data{"title": "How to begin?", "body": "Buy my course.", "topic": "help"})
+	path := fmt.Sprintf("/threads/%v", thread["id"])
+	bobs := bob.call(201, "POST", "/threads", data{"title": "Another question", "body": "Which language?", "topic": "help"})
+	bobPath := fmt.Sprintf("/threads/%v", bobs["id"])
+	comments := ann.call(201, "POST", bobPath+"/comments", data{"body": "Buy my course."})["comments"].([]any)
+	comment := comments[0].(data)["id"]
+
+	ann.call(404, "POST", "/reports", data{"thread": thread["id"], "reason": "spam"})
+	bob.call(400, "POST", "/reports", data{"thread": thread["id"], "reason": "boring"})
+	bob.call(400, "POST", "/reports", data{"thread": thread["id"], "username": "ann", "reason": "spam"})
+	for range 2 {
+		bob.call(201, "POST", "/reports", data{"thread": thread["id"], "reason": "spam", "note": "An advert"})
+	}
+	bob.call(201, "POST", "/reports", data{"comment": comment, "reason": "spam"})
+	bob.call(201, "POST", "/reports", data{"username": "Ann", "reason": "other"})
+	bob.call(403, "GET", "/admin/reports", nil)
+	reports := admin.list("/admin/reports")
+	s.expect("reports", len(reports), 3)
+	s.expect("person", reports[2]["person"], "ann")
+	s.expect("text", reports[2]["text"], "How to begin?\nBuy my course.")
+	s.expect("thread of a comment", reports[1]["threadId"], bobs["id"])
+	admin.call(204, "DELETE", fmt.Sprintf("/admin/reports/%v", reports[2]["id"]), nil)
+	s.expect("left", len(admin.list("/admin/reports")), 2)
+
+	bob.call(404, "PUT", "/users/bob/block", nil)
+	bob.call(204, "PUT", "/users/ANN/block", nil)
+	bob.call(204, "PUT", "/users/ann/block", nil)
+	_, text := bob.send("GET", "/blocks", nil)
+	s.expect("blocked", strings.TrimSpace(string(text)), `["ann"]`)
+	s.expect("threads", bob.call(200, "GET", "/threads", nil)["total"], 1.0)
+	bob.call(404, "GET", path, nil)
+	hidden := bob.call(200, "GET", bobPath, nil)["comments"].([]any)[0].(data)
+	s.expect("hidden", hidden["hidden"], true)
+	s.expect("hidden text", hidden["body"], "")
+	s.expect("others still see it", admin.call(200, "GET", bobPath, nil)["comments"].([]any)[0].(data)["body"], "Buy my course.")
+	bob.call(204, "DELETE", "/users/ann/block", nil)
+	bob.call(200, "GET", path, nil)
 }

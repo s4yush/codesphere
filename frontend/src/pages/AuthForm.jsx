@@ -1,4 +1,5 @@
-import { useRef, useState } from 'react';
+import { APP, googleSignIn } from '#native';
+import { useEffect, useRef, useState } from 'react';
 import { Link, Navigate, useLocation, useNavigate, useSearchParams } from 'react-router-dom';
 import GoogleButton from '../components/GoogleButton';
 import HumanCheck from '../components/HumanCheck';
@@ -26,11 +27,17 @@ export default function AuthForm({ mode }) {
   const startedAt = useRef(Date.now());
   const [params] = useSearchParams();
   const options = useAuthOptions();
+  const refused = GOOGLE_ERRORS[params.get('google')] || '';
   const [values, setValues] = useState({ username: '', email: '', identifier: '', password: '', website: '' });
-  const [error, setError] = useState(() => GOOGLE_ERRORS[params.get('google')] || '');
+  const [error, setError] = useState(refused);
   const [busy, setBusy] = useState(false);
   const [human, setHuman] = useState({ token: '', round: 0 });
   const destination = location.state?.from || '/dashboard';
+
+  // In the app this page can already be open when Google sends the answer.
+  useEffect(() => {
+    if (refused) setError(refused);
+  }, [refused]);
 
   useMeta(register ? 'Create your account' : 'Log in', register ? 'Create a CodeSphere account to practice coding problems.' : 'Log in to CodeSphere.');
 
@@ -38,6 +45,7 @@ export default function AuthForm({ mode }) {
   if (user) return <Navigate to={destination} replace />;
   if (!options) return <Loader />;
   const humanCheck = register && options.turnstile;
+  const google = options.google && (!APP || googleSignIn);
 
   const set = (key) => (event) => setValues((v) => ({ ...v, [key]: event.target.value }));
 
@@ -73,7 +81,7 @@ export default function AuthForm({ mode }) {
       <form className="glass authcard" onSubmit={submit}>
         <h1>{register ? 'Create your account' : 'Log in'}</h1>
         <p className="note">{register ? 'Start practicing DSA, languages and problem solving.' : 'Welcome back to CodeSphere.'}</p>
-        {options.google && (
+        {google && (
           <>
             <GoogleButton next={destination}>Continue with Google</GoogleButton>
             <p className="or">or use your email</p>
@@ -121,7 +129,7 @@ export default function AuthForm({ mode }) {
         <button className="btn2 primary block" type="submit" disabled={busy || (humanCheck && !human.token)}>
           {busy ? 'Please wait...' : register ? 'Create account' : 'Log in'}
         </button>
-        {(register || options.google) && (
+        {(register || google) && (
           <p className="note small">
             By creating an account you agree to the <Link to="/terms">Terms</Link> and the <Link to="/privacy">Privacy Policy</Link>.
           </p>

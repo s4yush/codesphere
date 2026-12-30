@@ -1,7 +1,7 @@
 import { useMemo } from 'react';
 import { timeAgo } from '../../utils/format';
 import { loadVersions } from '../../utils/versions';
-import CodeEditor from '../CodeEditor';
+import Editor, { useTouch } from '../Editor';
 import { Icon } from '../Icons';
 import LanguageSelect from '../LanguageSelect';
 import Popover from '../Popover';
@@ -42,6 +42,7 @@ function Versions({ draft, languages, onUse }) {
 }
 
 export default function EditorPanel({ draft, languages, language, onLanguage, code, onCode, onReset, onUse, prefs, onPrefs, big, onBig, onKeyDownCapture }) {
+  const touch = useTouch();
   return (
     <section className="work" onKeyDownCapture={onKeyDownCapture}>
       <div className="whead">
@@ -84,7 +85,7 @@ export default function EditorPanel({ draft, languages, language, onLanguage, co
                 </div>
                 {[
                   ['wrap', 'Wrap long lines'],
-                  ['minimap', 'Show the code map'],
+                  ...(touch ? [] : [['minimap', 'Show the code map']]),
                   ['suggest', 'Suggest words while typing']
                 ].map(([key, name]) => (
                   <label key={key} className="chk">
@@ -92,17 +93,21 @@ export default function EditorPanel({ draft, languages, language, onLanguage, co
                     {name}
                   </label>
                 ))}
-                <h3>Shortcuts</h3>
-                <dl className="keys">
-                  {KEYS.map(([name, key]) => (
-                    <div key={name}>
-                      <dt>{name}</dt>
-                      <dd>
-                        <kbd>{mod}</kbd> <kbd>{key}</kbd>
-                      </dd>
-                    </div>
-                  ))}
-                </dl>
+                {!touch && (
+                  <>
+                    <h3>Shortcuts</h3>
+                    <dl className="keys">
+                      {KEYS.map(([name, key]) => (
+                        <div key={name}>
+                          <dt>{name}</dt>
+                          <dd>
+                            <kbd>{mod}</kbd> <kbd>{key}</kbd>
+                          </dd>
+                        </div>
+                      ))}
+                    </dl>
+                  </>
+                )}
               </>
             )}
           </Popover>
@@ -114,7 +119,7 @@ export default function EditorPanel({ draft, languages, language, onLanguage, co
         </span>
       </div>
       <div className="wcode">
-        <CodeEditor key={language} language={language} value={code} onChange={onCode} prefs={prefs} />
+        <Editor language={language} value={code} onChange={onCode} prefs={prefs} />
       </div>
     </section>
   );

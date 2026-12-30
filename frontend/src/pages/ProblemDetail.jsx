@@ -1,3 +1,4 @@
+import { buzz } from '#native';
 import { useCallback, useEffect, useState } from 'react';
 import { Link, useNavigate, useParams } from 'react-router-dom';
 import { api } from '../api/client';
@@ -178,6 +179,7 @@ function Workspace({ slug, first, firstTest, user }) {
       if (kind === 'run' && custom) payload.stdin = stdin;
       const data = kind === 'run' ? await api.run(slug, payload) : await api.submit(slug, payload);
       setResult(data);
+      buzz((data.report || data.custom).verdict === 'accepted');
       if (kind === 'submit') {
         setSubmitted((n) => n + 1);
         if (data.report.verdict === 'accepted') {

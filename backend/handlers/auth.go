@@ -80,6 +80,8 @@ func weakPassword(password, username, email string) string {
 	return ""
 }
 
+func offensiveName(name string) bool { return utils.Offensive(strings.ReplaceAll(name, "_", " ")) }
+
 const userColumns = `id, username, email, role, created_at, email_verified_at IS NOT NULL, profile_public,
 	is_blocked, password_hash, google_id IS NOT NULL, session_version, bio, location, website, github,
 	avatar, needs_username, country, full_name, work, linkedin`
@@ -115,17 +117,29 @@ func (h *Handler) CheckSession(ctx context.Context, id int64, version int) error
 	return nil
 }
 
-func (h *Handler) setSession(w http.ResponseWriter, u models.User) error {
-	token, err := middleware.Sign([]byte(h.Cfg.JWTSecret), u.ID, u.Role, u.SessionVersion, h.Cfg.TokenTTL)
+// appTTL is how long the phone app stays logged in without being opened. Every start renews it.
+const appTTL = 90 * 24 * time.Hour
+
+func (h *Handler) setSession(w http.ResponseWriter, r *http.Request, u models.User) error {
+	app := middleware.FromApp(r.Context())
+	ttl := h.Cfg.TokenTTL
+	if app {
+		ttl = appTTL
+	}
+	token, err := middleware.Sign([]byte(h.Cfg.JWTSecret), u.ID, u.Role, u.SessionVersion, ttl)
 	if err != nil {
 		return err
+	}
+	if app {
+		w.Header().Set(middleware.SessionHeader, token)
+		return nil
 	}
 	middleware.SetSession(w, token, h.Cfg.TokenTTL, h.Cfg.CookieSecure)
 	return nil
 }
 
-func (h *Handler) startSession(w http.ResponseWriter, status int, u models.User) {
-	if err := h.setSession(w, u); err != nil {
+func (h *Handler) startSession(w http.ResponseWriter, r *http.Request, status int, u models.User) {
+	if err := h.setSession(w, r, u); err != nil {
 		serverError(w, err)
 		return
 	}
@@ -158,6 +172,10 @@ func (h *Handler) Register(w http.ResponseWriter, r *http.Request) {
 	in.Email = strings.ToLower(strings.TrimSpace(in.Email))
 	if !usernamePattern.MatchString(in.Username) {
 		utils.Error(w, http.StatusBadRequest, "username must be 3 to 32 characters: letters, numbers and underscore")
+		return
+	}
+	if offensiveName(in.Username) {
+		utils.Error(w, http.StatusBadRequest, "choose another username")
 		return
 	}
 	if addr, err := mail.ParseAddress(in.Email); err != nil || addr.Address != in.Email || len(in.Email) > 254 {
@@ -197,7 +215,7 @@ func (h *Handler) Register(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	go h.sendToken(u.ID, u.Email, "verify")
-	h.startSession(w, http.StatusCreated, u)
+	h.startSession(w, r, http.StatusCreated, u)
 }
 
 func (h *Handler) Login(w http.ResponseWriter, r *http.Request) {
@@ -241,7 +259,7 @@ func (h *Handler) Login(w http.ResponseWriter, r *http.Request) {
 		utils.Error(w, http.StatusForbidden, "this account is disabled")
 		return
 	}
-	h.startSession(w, http.StatusOK, u)
+	h.startSession(w, r, http.StatusOK, u)
 }
 
 func (h *Handler) Logout(w http.ResponseWriter, r *http.Request) {
@@ -254,6 +272,10 @@ func (h *Handler) Me(w http.ResponseWriter, r *http.Request) {
 	u, err := h.userByID(r.Context(), id.ID)
 	if err != nil {
 		serverError(w, err)
+		return
+	}
+	if middleware.FromApp(r.Context()) {
+		h.startSession(w, r, http.StatusOK, u)
 		return
 	}
 	utils.JSON(w, http.StatusOK, u)

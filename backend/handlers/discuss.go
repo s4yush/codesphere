@@ -20,6 +20,7 @@ const (
 	maxComments    = 500
 	maxThreadBody  = 20000
 	maxCommentBody = 8000
+	offensiveText  = "this text has a word that is not allowed here"
 )
 
 var threadTopics = map[string]bool{"general": true, "help": true, "solution": true, "interview": true, "feedback": true}
@@ -82,6 +83,7 @@ func (h *Handler) ListThreads(w http.ResponseWriter, r *http.Request) {
 		   AND ($3::text = '' OR p.slug = $3)
 		   AND ($4::text = '' OR strpos(lower(t.title), lower($4)) > 0 OR strpos(lower(t.body), lower($4)) > 0)
 		   AND (NOT $5::boolean OR t.user_id = $1)
+		   AND NOT EXISTS (SELECT 1 FROM user_blocks b WHERE b.user_id = $1 AND b.blocked_id = t.user_id)
 		 ORDER BY t.pinned DESC, `+order+`, t.id DESC LIMIT $6 OFFSET $7`,
 		id.ID, q.Get("topic"), q.Get("problem"), search, q.Get("mine") == "1", threadsPerPage, (page-1)*threadsPerPage)
 	if err != nil {
@@ -111,7 +113,8 @@ func (h *Handler) ListThreads(w http.ResponseWriter, r *http.Request) {
 func (h *Handler) loadThread(ctx context.Context, userID, threadID int64) (models.Thread, error) {
 	var t models.Thread
 	row := h.DB.QueryRow(ctx,
-		`SELECT `+threadColumns+`, t.body, t.user_id = $1, t.edited_at FROM `+threadTables+` WHERE t.id = $2`, userID, threadID)
+		`SELECT `+threadColumns+`, t.body, t.user_id = $1, t.edited_at FROM `+threadTables+`
+		 WHERE t.id = $2 AND NOT EXISTS (SELECT 1 FROM user_blocks b WHERE b.user_id = $1 AND b.blocked_id = t.user_id)`, userID, threadID)
 	if err := scanThread(row, &t.ThreadSummary, &t.Body, &t.Mine, &t.EditedAt); err != nil {
 		return t, err
 	}
@@ -119,7 +122,8 @@ func (h *Handler) loadThread(ctx context.Context, userID, threadID int64) (model
 		`SELECT c.id, c.parent_id, u.username, u.avatar, u.country, u.role = 'admin', c.body,
 		        (SELECT count(*) FROM comment_votes v WHERE v.comment_id = c.id),
 		        EXISTS (SELECT 1 FROM comment_votes v WHERE v.comment_id = c.id AND v.user_id = $1),
-		        c.user_id = $1, c.deleted_at IS NOT NULL, c.created_at, c.edited_at
+		        c.user_id = $1, c.deleted_at IS NOT NULL, c.created_at, c.edited_at,
+		        EXISTS (SELECT 1 FROM user_blocks b WHERE b.user_id = $1 AND b.blocked_id = c.user_id)
 		 FROM comments c JOIN users u ON u.id = c.user_id
 		 WHERE c.thread_id = $2 ORDER BY c.id LIMIT $3`, userID, threadID, maxComments)
 	if err != nil {
@@ -130,11 +134,14 @@ func (h *Handler) loadThread(ctx context.Context, userID, threadID int64) (model
 	for rows.Next() {
 		var c models.Comment
 		if err := rows.Scan(&c.ID, &c.ParentID, &c.Author.Username, &c.Author.Avatar, &c.Author.Country, &c.Author.Admin, &c.Body, &c.Votes, &c.Voted,
-			&c.Mine, &c.Deleted, &c.CreatedAt, &c.EditedAt); err != nil {
+			&c.Mine, &c.Deleted, &c.CreatedAt, &c.EditedAt, &c.Hidden); err != nil {
 			return t, err
 		}
 		if c.Deleted {
 			c.Author, c.Votes, c.Voted, c.Mine = models.Author{}, 0, false, false
+		}
+		if c.Hidden {
+			c.Author, c.Body = models.Author{}, ""
 		}
 		t.Comments = append(t.Comments, c)
 	}
@@ -178,6 +185,8 @@ func validateThread(in *models.ThreadInput) string {
 		return "this post is too long"
 	case !threadTopics[in.Topic]:
 		return "choose a topic"
+	case utils.Offensive(in.Title) || utils.Offensive(in.Body):
+		return offensiveText
 	}
 	return ""
 }
@@ -305,6 +314,9 @@ func validateComment(in *commentInput) string {
 	}
 	if utf8.RuneCountInString(in.Body) > maxCommentBody {
 		return "this comment is too long"
+	}
+	if utils.Offensive(in.Body) {
+		return offensiveText
 	}
 	return ""
 }

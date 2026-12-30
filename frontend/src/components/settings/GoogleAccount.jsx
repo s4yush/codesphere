@@ -1,3 +1,4 @@
+import { APP } from '#native';
 import { useEffect, useState } from 'react';
 import { useSearchParams } from 'react-router-dom';
 import { api } from '../../api/client';
@@ -40,9 +41,9 @@ export default function GoogleAccount() {
           {message[1]}
         </p>
       )}
-      <p className="note">{user.googleConnected ? 'You can log in with your Google account.' : 'Connect your Google account to log in without a password.'}</p>
+      <p className="note">{user.googleConnected ? 'You can log in with your Google account.' : APP ? 'Open the website to connect your Google account.' : 'Connect your Google account to log in without a password.'}</p>
       <div>
-        {!user.googleConnected && <GoogleButton connect="1">Connect Google</GoogleButton>}
+        {!user.googleConnected && !APP && <GoogleButton connect="1">Connect Google</GoogleButton>}
         {user.googleConnected && user.hasPassword && (
           <button className="btn2" type="button" onClick={disconnect}>
             Disconnect Google

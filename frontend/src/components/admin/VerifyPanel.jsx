@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react';
 import { api } from '../../api/client';
-import CodeEditor from '../CodeEditor';
+import Editor from '../Editor';
 import LanguageSelect from '../LanguageSelect';
 import OutputPanel from '../OutputPanel';
 import { TEMPLATES } from '../../utils/templates';
@@ -40,7 +40,7 @@ export default function VerifyPanel({ problemId, languages }) {
         </button>
       </div>
       <div className="editor">
-        <CodeEditor language={language} value={code} onChange={setCode} />
+        <Editor language={language} value={code} onChange={setCode} />
       </div>
       <OutputPanel result={result} loading={loading} error={error} idle="Results appear here." />
     </section>

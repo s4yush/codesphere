@@ -1,10 +1,11 @@
+import { APP } from '#native';
 import { useSyncExternalStore } from 'react';
 import { Link } from 'react-router-dom';
 import { getConsent, setConsent, subscribeConsent } from '../utils/consent';
 
 export default function CookieBanner() {
   const consent = useSyncExternalStore(subscribeConsent, getConsent);
-  if (consent) return null;
+  if (consent || APP) return null;
   return (
     <div className="consent" role="dialog" aria-label="Cookie preferences">
       <p>

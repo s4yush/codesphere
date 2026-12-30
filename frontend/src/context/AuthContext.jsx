@@ -1,4 +1,5 @@
 import { createContext, useCallback, useContext, useEffect, useMemo, useState } from 'react';
+import { forget } from '#native';
 import { api } from '../api/client';
 
 const AuthContext = createContext(null);
@@ -29,6 +30,7 @@ export function AuthProvider({ children }) {
     try {
       await api.logout();
     } finally {
+      forget();
       setUser(null);
     }
   }, []);

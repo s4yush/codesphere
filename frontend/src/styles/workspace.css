@@ -12,7 +12,8 @@
 .btn2.ghost{background:none;border-color:transparent;color:var(--text2)}
 .watch .num{font-size:13px;min-width:44px}
 .split{flex:1;min-height:0;min-width:0;width:100%;height:100%;display:flex;padding:0}
-.deckin>.split{padding:0 8px 8px;height:auto}
+.deckin>.split{padding:0 8px max(8px,env(safe-area-inset-bottom,0px));height:auto}
+.typing .deckin>.split{padding-bottom:8px}
 .split.column{flex-direction:column}
 .pane{min-width:0;min-height:0;display:flex;overflow:hidden}
 .grip{flex:none;position:relative;width:8px;cursor:col-resize;touch-action:none}
@@ -112,3 +113,10 @@
 @media (max-width:1000px){.wtop .wide{display:none}}
 @media (max-width:620px){.wtop{grid-template-columns:auto auto 1fr;padding:0 6px;gap:4px}.wleft .brand,.wright .watch,.wright>.icon-btn,.steps .icon-btn:last-child{display:none}.wmid{gap:5px}.wbody{padding:16px 14px 22px}.popbox.wide{position:fixed;left:12px;right:12px;top:100px;width:auto}.toasts{bottom:18px}}
 @container m (max-width:640px){.wbody .grid2{grid-template-columns:minmax(0,1fr)}}
+
+/* The editor for touch, with a row of keys that phones hide. */
+.touchcode{display:flex;flex-direction:column;height:100%}
+.touchcode>:first-child{flex:1;min-height:0;overflow:hidden}
+.keybar{display:flex;gap:5px;padding:6px;overflow-x:auto;border-top:1px solid var(--line);background:var(--inset);scrollbar-width:none}
+.keybar button{flex:none;min-width:38px;height:38px;padding:0 9px;border-radius:7px;background:var(--raise);font-family:var(--mono);font-size:15px;touch-action:pan-x}
+.keybar button:active{background:var(--soft2)}

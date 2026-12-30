@@ -1,0 +1,12 @@
+{
+  "appId": "io.github.s4yush.codesphere",
+  "appName": "CodeSphere",
+  "webDir": "../frontend/dist-app",
+  "backgroundColor": "#090b11",
+  "plugins": {
+    "SplashScreen": { "launchAutoHide": false, "backgroundColor": "#090b11", "showSpinner": false },
+    "SystemBars": { "initialViewportFitValueHint": "cover", "style": "DARK" },
+    "Keyboard": { "resizeOnFullScreen": true },
+    "LocalNotifications": { "smallIcon": "ic_stat_codesphere", "iconColor": "#6c5ce7" }
+  }
+}

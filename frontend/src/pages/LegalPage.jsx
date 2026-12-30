@@ -4,7 +4,7 @@ import PublicShell from '../components/PublicShell';
 import { LEGAL } from './legalContent';
 
 export default function LegalPage({ kind }) {
-  useMeta(LEGAL[kind].title, LEGAL[kind].title === 'Privacy Policy' ? 'How CodeSphere collects, uses and protects your data.' : 'The rules for using CodeSphere.');
+  useMeta(LEGAL[kind].title, LEGAL[kind].about);
   const doc = LEGAL[kind];
 
   useEffect(() => {

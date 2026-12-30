@@ -1,5 +1,7 @@
 import { Navigate, Route, Routes } from 'react-router-dom';
+import { APP } from '#native';
 import { Suspense, lazy } from 'react';
+import AppBridge from './components/AppBridge';
 import CookieBanner from './components/CookieBanner';
 import ErrorBoundary from './components/ErrorBoundary';
 import Layout from './components/Layout';
@@ -8,6 +10,7 @@ import ProtectedRoute, { OpenRoute } from './components/ProtectedRoute';
 import Tracker from './components/Tracker';
 import Discuss from './pages/Discuss';
 import ForgotPassword from './pages/ForgotPassword';
+import GetApp from './pages/GetApp';
 import Home from './pages/Home';
 import Landing from './pages/Landing';
 import LegalPage from './pages/LegalPage';
@@ -35,6 +38,7 @@ export default function App() {
   return (
     <>
       <Tracker />
+      <AppBridge />
       <Routes>
         <Route path="/" element={<Landing />} />
         <Route path="/login" element={<Login />} />
@@ -51,7 +55,9 @@ export default function App() {
           }
         />
         <Route path="/u/:username" element={<PublicProfile />} />
+        {!APP && <Route path="/app" element={<GetApp />} />}
         <Route path="/privacy" element={<LegalPage kind="privacy" />} />
+        <Route path="/delete-account" element={<LegalPage kind="deletion" />} />
         <Route path="/terms" element={<LegalPage kind="terms" />} />
         <Route element={<OpenRoute />}>
           <Route

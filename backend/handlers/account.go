@@ -13,6 +13,7 @@ import (
 	"time"
 
 	"codesphere/middleware"
+	"codesphere/models"
 	"codesphere/utils"
 
 	"github.com/jackc/pgx/v5"
@@ -287,6 +288,23 @@ func (h *Handler) UpdateProfile(w http.ResponseWriter, r *http.Request) {
 	utils.JSON(w, http.StatusOK, u)
 }
 
+// knowsPassword checks the password of someone who is logged in, before a change that cannot be taken back.
+func (h *Handler) knowsPassword(w http.ResponseWriter, u models.User, password string) bool {
+	attempts := "password:" + strconv.FormatInt(u.ID, 10)
+	if h.loginFails.Blocked(attempts) {
+		w.Header().Set("Retry-After", "900")
+		utils.Error(w, http.StatusTooManyRequests, "too many failed attempts, try again in 15 minutes")
+		return false
+	}
+	if len(password) > 72 || bcrypt.CompareHashAndPassword([]byte(u.PasswordHash), []byte(password)) != nil {
+		h.loginFails.Hit(attempts)
+		utils.Error(w, http.StatusBadRequest, "the current password is wrong")
+		return false
+	}
+	h.loginFails.Reset(attempts)
+	return true
+}
+
 // ChangePassword also ends every other session of the account. Accounts made with Google have
 // no password yet, so they can add one without giving a current one.
 func (h *Handler) ChangePassword(w http.ResponseWriter, r *http.Request) {
@@ -301,18 +319,9 @@ func (h *Handler) ChangePassword(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	if u.HasPassword {
-		attempts := "password:" + strconv.FormatInt(u.ID, 10)
-		if h.loginFails.Blocked(attempts) {
-			w.Header().Set("Retry-After", "900")
-			utils.Error(w, http.StatusTooManyRequests, "too many failed attempts, try again in 15 minutes")
+		if !h.knowsPassword(w, u, in.Current) {
 			return
 		}
-		if len(in.Current) > 72 || bcrypt.CompareHashAndPassword([]byte(u.PasswordHash), []byte(in.Current)) != nil {
-			h.loginFails.Hit(attempts)
-			utils.Error(w, http.StatusBadRequest, "the current password is wrong")
-			return
-		}
-		h.loginFails.Reset(attempts)
 		if in.Password == in.Current {
 			utils.Error(w, http.StatusBadRequest, "the new password must be different")
 			return
@@ -348,7 +357,7 @@ func (h *Handler) ChangePassword(w http.ResponseWriter, r *http.Request) {
 		serverError(w, err)
 		return
 	}
-	h.startSession(w, http.StatusOK, u)
+	h.startSession(w, r, http.StatusOK, u)
 }
 
 // EndOtherSessions logs the account out everywhere except in the browser that asked.
@@ -360,7 +369,7 @@ func (h *Handler) EndOtherSessions(w http.ResponseWriter, r *http.Request) {
 		serverError(w, err)
 		return
 	}
-	h.startSession(w, http.StatusOK, u)
+	h.startSession(w, r, http.StatusOK, u)
 }
 
 func (h *Handler) ChangeUsername(w http.ResponseWriter, r *http.Request) {
@@ -374,6 +383,10 @@ func (h *Handler) ChangeUsername(w http.ResponseWriter, r *http.Request) {
 		utils.Error(w, http.StatusBadRequest, "username must be 3 to 32 characters: letters, numbers and underscore")
 		return
 	}
+	if offensiveName(in.Username) {
+		utils.Error(w, http.StatusBadRequest, "choose another username")
+		return
+	}
 	u, err := scanUser(h.DB.QueryRow(r.Context(),
 		`UPDATE users SET username = $2, needs_username = FALSE WHERE id = $1 RETURNING `+userColumns, id.ID, in.Username))
 	if pgCode(err) == "23505" {
@@ -385,4 +398,42 @@ func (h *Handler) ChangeUsername(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	utils.JSON(w, http.StatusOK, u)
+}
+
+type deleteAccountRequest struct {
+	Password string `json:"password"`
+	Username string `json:"username"`
+}
+
+// DeleteAccount removes the account with everything that belongs to it: the database deletes submissions,
+// notes, posts and the rest together with the user. Accounts without a password confirm with their username.
+func (h *Handler) DeleteAccount(w http.ResponseWriter, r *http.Request) {
+	id, _ := middleware.IdentityFrom(r.Context())
+	var in deleteAccountRequest
+	if !utils.Decode(w, r, &in) {
+		return
+	}
+	u, err := h.userByID(r.Context(), id.ID)
+	if err != nil {
+		serverError(w, err)
+		return
+	}
+	if u.Role == "admin" {
+		utils.Error(w, http.StatusBadRequest, "an administrator cannot delete this account, another administrator has to make it a normal one first")
+		return
+	}
+	if u.HasPassword {
+		if !h.knowsPassword(w, u, in.Password) {
+			return
+		}
+	} else if !strings.EqualFold(strings.TrimSpace(in.Username), u.Username) {
+		utils.Error(w, http.StatusBadRequest, "type your username to confirm")
+		return
+	}
+	if _, err := h.DB.Exec(r.Context(), `DELETE FROM users WHERE id = $1 AND role <> 'admin'`, u.ID); err != nil {
+		serverError(w, err)
+		return
+	}
+	middleware.ClearSession(w, h.Cfg.CookieSecure)
+	w.WriteHeader(http.StatusNoContent)
 }

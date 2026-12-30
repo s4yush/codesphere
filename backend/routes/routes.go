@@ -34,6 +34,7 @@ func New(h *handlers.Handler, cfg *config.Config) http.Handler {
 	commentLimit := byUser(30, 10*time.Minute)
 	editLimit := byUser(60, 10*time.Minute)
 	voteLimit := byUser(60, time.Minute)
+	reportLimit := byUser(20, time.Hour)
 	mockLimit := byUser(20, time.Hour)
 	noteLimit := byUser(60, time.Minute)
 	adminLimit := byUser(300, time.Minute)
@@ -77,12 +78,20 @@ func New(h *handlers.Handler, cfg *config.Config) http.Handler {
 	mux.HandleFunc("GET /api/auth/options", h.AuthOptions)
 	mux.Handle("GET /api/auth/google/start", googleLimit(optional(http.HandlerFunc(h.GoogleStart))))
 	mux.Handle("GET /api/auth/google/callback", googleLimit(http.HandlerFunc(h.GoogleCallback)))
+	mux.Handle("POST /api/auth/app", googleLimit(http.HandlerFunc(h.AppSession)))
 	mux.Handle("DELETE /api/auth/google", user(h.DisconnectGoogle))
 	mux.Handle("PUT /api/auth/password", auth(accountLimit(http.HandlerFunc(h.ChangePassword))))
 	mux.Handle("PUT /api/auth/username", auth(accountLimit(http.HandlerFunc(h.ChangeUsername))))
 	mux.Handle("PUT /api/auth/avatar", auth(accountLimit(http.HandlerFunc(h.SaveAvatar))))
 	mux.Handle("DELETE /api/auth/avatar", auth(accountLimit(http.HandlerFunc(h.RemoveAvatar))))
 	mux.Handle("POST /api/auth/end-other-sessions", auth(accountLimit(http.HandlerFunc(h.EndOtherSessions))))
+
+	mux.Handle("DELETE /api/auth/account", auth(accountLimit(http.HandlerFunc(h.DeleteAccount))))
+
+	mux.Handle("POST /api/reports", auth(reportLimit(http.HandlerFunc(h.CreateReport))))
+	mux.Handle("GET /api/blocks", user(h.Blocks))
+	mux.Handle("PUT /api/users/{username}/block", auth(voteLimit(http.HandlerFunc(h.BlockUser))))
+	mux.Handle("DELETE /api/users/{username}/block", auth(voteLimit(http.HandlerFunc(h.UnblockUser))))
 
 	mux.Handle("GET /api/threads", user(h.ListThreads))
 	mux.Handle("POST /api/threads", auth(threadLimit(http.HandlerFunc(h.CreateThread))))
@@ -117,6 +126,8 @@ func New(h *handlers.Handler, cfg *config.Config) http.Handler {
 	mux.Handle("PUT /api/admin/users/{id}", admin(h.AdminUpdateUser))
 	mux.Handle("GET /api/admin/stats", admin(h.AdminStats))
 	mux.Handle("PUT /api/admin/threads/{id}", admin(h.AdminUpdateThread))
+	mux.Handle("GET /api/admin/reports", admin(h.AdminReports))
+	mux.Handle("DELETE /api/admin/reports/{id}", admin(h.AdminCloseReport))
 
 	return middleware.Chain(mux,
 		middleware.Recover,

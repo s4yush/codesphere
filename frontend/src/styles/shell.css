@@ -17,7 +17,7 @@
 .app.mini .side .brand span,.app.mini .side .nl{display:none}
 .app.mini .side .fold svg{transform:scaleX(-1)}
 main{min-width:0;display:flex;flex-direction:column;container:m/inline-size}
-.top{position:sticky;top:0;z-index:20;display:flex;align-items:center;gap:10px;height:58px;padding:0 24px;background:color-mix(in srgb,var(--bg) 86%,transparent);backdrop-filter:blur(12px);border-bottom:1px solid var(--line)}
+.top{position:sticky;top:env(safe-area-inset-top,0px);z-index:20;display:flex;align-items:center;gap:10px;height:58px;padding:0 24px;background:color-mix(in srgb,var(--bg) 86%,transparent);backdrop-filter:blur(12px);border-bottom:1px solid var(--line)}
 .top .brand{display:none}
 .top .grow{flex:1}
 .find{display:flex;align-items:center;gap:10px;width:min(400px,100%);height:36px;padding:0 8px 0 12px;border-radius:9px;border:1px solid var(--line);background:var(--card);color:var(--mute);font-size:14px}
@@ -54,7 +54,7 @@ main{min-width:0;display:flex;flex-direction:column;container:m/inline-size}
 }
 
 .pub{min-height:100vh;min-height:100dvh;display:flex;flex-direction:column}
-.pubhead{position:sticky;top:0;z-index:20;background:color-mix(in srgb,var(--bg) 84%,transparent);backdrop-filter:blur(12px)}
+.pubhead{position:sticky;top:env(safe-area-inset-top,0px);z-index:20;background:color-mix(in srgb,var(--bg) 84%,transparent);backdrop-filter:blur(12px)}
 .pubhead>div{display:flex;align-items:center;gap:6px;max-width:1160px;margin:0 auto;padding:12px 24px}
 .pubhead nav{display:flex;gap:2px;margin-left:18px}
 .pubhead nav a{padding:7px 12px;border-radius:8px;color:var(--text2);font-weight:500}
@@ -65,3 +65,13 @@ main{min-width:0;display:flex;flex-direction:column;container:m/inline-size}
 .authcard{padding:28px;display:grid;gap:15px}
 .authcard h1{font-size:24px}
 @media (max-width:640px){.pubhead>div{padding:10px 14px}.pubhead nav{display:none}.pubbody{padding:20px 14px}.pubbody.wide{padding:14px}.authcard{padding:20px}}
+
+/* The phone app. The class typing is set while the keyboard is open. */
+.typing .dock{display:none}
+.offline{display:flex;align-items:center;justify-content:center;gap:8px;height:36px;padding:0 14px;background:var(--warnbg);color:var(--warn);font-size:13px;font-weight:500}
+body:has(.offline) .deck{height:calc(100dvh - 36px - env(safe-area-inset-top,0px))}
+.offline svg.i{width:16px;height:16px}
+.reportform{display:grid;gap:12px}
+.reportform textarea{resize:vertical;min-height:70px}
+.reportform .actions{margin-top:4px}
+.reported{white-space:pre-wrap;overflow-wrap:anywhere;padding:10px 12px;border-radius:8px;background:var(--inset);color:var(--text2)}

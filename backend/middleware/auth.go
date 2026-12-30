@@ -6,6 +6,7 @@ import (
 	"log"
 	"net/http"
 	"strconv"
+	"strings"
 	"time"
 
 	"codesphere/utils"
@@ -77,12 +78,17 @@ func ClearSession(w http.ResponseWriter, secure bool) {
 }
 
 func parse(secret []byte, r *http.Request) (Identity, int, bool) {
-	cookie, err := r.Cookie(SessionCookie)
-	if err != nil || cookie.Value == "" {
+	var raw string
+	if FromApp(r.Context()) {
+		raw = strings.TrimPrefix(r.Header.Get("Authorization"), "Bearer ")
+	} else if cookie, err := r.Cookie(SessionCookie); err == nil {
+		raw = cookie.Value
+	}
+	if raw == "" {
 		return Identity{}, 0, false
 	}
 	var c claims
-	token, err := jwt.ParseWithClaims(cookie.Value, &c, func(*jwt.Token) (any, error) {
+	token, err := jwt.ParseWithClaims(raw, &c, func(*jwt.Token) (any, error) {
 		return secret, nil
 	}, jwt.WithValidMethods([]string{"HS256"}), jwt.WithExpirationRequired())
 	if err != nil || !token.Valid {

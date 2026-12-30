@@ -1,5 +1,9 @@
+import { APP } from '#native';
 import { api } from '../api/client';
 import AboutForm from '../components/settings/AboutForm';
+import AppSettings from '../components/settings/AppSettings';
+import BlockedPeople from '../components/settings/BlockedPeople';
+import DeleteAccount from '../components/settings/DeleteAccount';
 import GoogleAccount from '../components/settings/GoogleAccount';
 import PasswordForm from '../components/settings/PasswordForm';
 import PhotoPicker from '../components/settings/PhotoPicker';
@@ -51,6 +55,7 @@ export default function Profile() {
         <UsernameForm />
       </section>
       <AboutForm />
+      {APP && <AppSettings />}
       {options?.google && <GoogleAccount />}
       <PasswordForm />
       <section className="glass panel">
@@ -65,6 +70,8 @@ export default function Profile() {
           </button>
         </div>
       </section>
+      <BlockedPeople />
+      <DeleteAccount />
     </div>
   );
 }
