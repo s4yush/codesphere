@@ -1,3 +1,4 @@
+import { APP } from '#native';
 import { Link } from 'react-router-dom';
 import Footer from './Footer';
 import { Logo } from './Graphics';
@@ -18,6 +19,7 @@ export default function PublicShell({ children, wide = false }) {
           <nav aria-label="Main">
             <Link to="/problems">Problems</Link>
             <Link to="/leaderboard">Leaderboard</Link>
+            {!APP && <Link to="/app">Get the app</Link>}
           </nav>
           <span className="grow" />
           <ThemeButton />

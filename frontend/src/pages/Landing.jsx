@@ -195,9 +195,16 @@ export default function Landing() {
 
       <section className="glass last">
         <h2>Solve your first problem today.</h2>
-        <Link className="btn2 primary big" to="/register">
-          Create a free account
-        </Link>
+        <div className="actions">
+          <Link className="btn2 primary big" to="/register">
+            Create a free account
+          </Link>
+          {!APP && (
+            <Link className="btn2 big" to="/app">
+              Get the phone app
+            </Link>
+          )}
+        </div>
       </section>
     </PublicShell>
   );
