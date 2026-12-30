@@ -39,15 +39,18 @@ jobs:
           node-version: "24"
       - run: npm ci --ignore-scripts && npm --prefix ../frontend install --ignore-scripts && npm run ios
         working-directory: mobile
+      - name: Start the simulated iPhone
+        run: |
+          newest="$(ls -d /Applications/Xcode_*.app | sort -V | tail -1)"
+          sudo xcode-select -s "$newest" && xcodebuild -version
+          mobile/scripts/try-iphone.sh boot
       - name: Build
         working-directory: mobile/ios/App
         run: |
-          ls -d /Applications/Xcode*.app
-          newest="$(ls -d /Applications/Xcode_*.app | sort -V | tail -1)"
-          sudo xcode-select -s "$newest" && xcodebuild -version
           xcodebuild -project App.xcodeproj -scheme App -configuration Release -sdk iphonesimulator \
             -destination 'generic/platform=iOS Simulator' -derivedDataPath build CODE_SIGNING_ALLOWED=NO -quiet
-      - name: Start it
+      - name: Open the app
+        timeout-minutes: 15
         working-directory: mobile/ios/App
         run: ../../scripts/try-iphone.sh build/Build/Products/Release-iphonesimulator/App.app
       - uses: actions/upload-artifact@v4
